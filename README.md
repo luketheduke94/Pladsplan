@@ -2,7 +2,9 @@
 
 Et gratis værktøj til lærere, der laver pladsskemaer for en klasse uge for uge.
 
-**Åbn programmet:** se linket under "About" til højre (GitHub Pages).
+**Åbn programmet:** https://luketheduke94.github.io/Pladsplan/
+
+**Én samlet fil til brug uden internet:** [dist/pladsplanlaegger.html](dist/pladsplanlaegger.html). Download den, og dobbeltklik på den.
 
 ## Det kan programmet
 - Tegn lokalet med borde i gitter eller frit placerede borde, dør og lærerbord
@@ -14,3 +16,16 @@ Et gratis værktøj til lærere, der laver pladsskemaer for en klasse uge for ug
 
 ## Om elevdata
 Programmet sender ingen oplysninger nogen steder hen. Klasser, navne og regler gemmes kun i den enkelte brugers browser, eller i en fil, man selv vælger at gemme. Der må aldrig lægges elevnavne eller gemte klassefiler i dette repository.
+
+## Filer
+| Fil | Indhold |
+|---|---|
+| `index.html` | Siden og dens opbygning |
+| `style.css` | Udseende |
+| `app.js` | Selve programmet |
+| `config.js` | Indstillinger, fx eksempelklassen med opdigtede navne |
+| `vendor/` | 3D-biblioteket three.js (MIT-licens) |
+| `build.mjs` | Samler det hele til `dist/pladsplanlaegger.html` |
+| `dist/` | Den samlede fil |
+
+Efter en ændring køres `node build.mjs` for at opdatere den samlede fil. Koden formateres med Prettier.
