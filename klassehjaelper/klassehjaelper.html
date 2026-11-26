@@ -5577,8 +5577,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.6.3";
+const KH_VERSION = "2.6.4";
 const KH_NEWS = [
+  [
+    "2.6.4",
+    "december 2026",
+    [
+      "🔎 Forløbsplaner læses bedre: »Tal + LIM« og lignende i Tema-kolonnen bliver ikke længere taget for lærerinitialer, og en uge med både tema og besked får temaet som overskrift.",
+    ],
+  ],
   [
     "2.6.3",
     "december 2026",
@@ -10473,15 +10480,17 @@ function splitLong(line) {
 const WEEK_NOTE_RX =
   /(^|[^\p{L}])(\p{L}*ferie|syg|sygdom|kursus|omsorgsdag|fri|fridag|konfirmation|konfirmationer|lejrskole|praktik|emneuge|temauge|projektuge|terminsprøve|terminsprøver|prøve|prøver|prøveuge|forældremøde|skole-hjem|skole-hjem-samtaler|motionsdag|julefrokost|juleklip|udflugt|ekskursion|besøg|teaterbesøg|fødselsdag|barsel|orlov|vikar|væk|fravær|fraværende|aflyst|helligdag|påskedag|pinsedag|skoledag|eksamen|udtræk|translokation|dimission|afslutning|juleafslutning|koncert|forårskoncert|fagdag|fagdage|fagdagsuge|studietur|brobygning|elevsamtale|elevsamtaler|ingen undervisning)(?![\p{L}])/iu;
 // forkortelser, der er et emne og ikke en lærer
-const NOT_INITIALS = /^(USA|EU|FN|TV|IT|AI|UK|DNA|CO2|PC|DR|NATO|WHO|UFO|ABC|SoMe)$/;
+const NOT_INITIALS = /^(USA|EU|FN|TV|IT|AI|UK|DNA|CO2|PC|DR|NATO|WHO|UFO|ABC|SoMe|LIM|DTK|FFF|OSO|DMG|STX|HF|NT|KS|CL|PBL|IT)$/;
 function isWeekNote(t) {
   t = (t || "").trim();
   if (!t) return false;
   if (WEEK_NOTE_RX.test(t)) return true;
   if (/\b\d{1,2}\s*[/.]\s*\d{1,2}\b/.test(t)) return true; // en dato
   // lærerinitialer: 2–3 store bogstaver som et ord for sig (fx "JK", "MLH")
+  // "Tal + LIM" og "Dansk og N/T": et emne lagt sammen med et andet, ikke en lærer
   const ini = t.match(/(?:^|[\s(])([A-ZÆØÅ]{2,3})(?=$|[\s),:])/);
-  if (ini && !NOT_INITIALS.test(ini[1]) && t.split(/\s+/).length <= 5) return true;
+  const joined = ini && /(\+|&|\bog)\s*$/.test(t.slice(0, ini.index + 1));
+  if (ini && !joined && !NOT_INITIALS.test(ini[1]) && t.split(/\s+/).length <= 5) return true;
   return false;
 }
 function tableToItems(rows, rich) {
@@ -10728,8 +10737,9 @@ function tableToItems(rows, rich) {
     // et link er ikke en god titel
     if (/^https?:\/\//.test(it.title || ""))
       it.title = it.mats[0] || (it.ln && it.ln[it.links[0]]) || it.info || "";
+    // en uge uden undervisning: beskeden er titlen – men står der et tema i rækken, er det temaet
     if (it.info && (!FIELD_KEYS.some((f) => it[f].length) || /^uge\s*\d+$/i.test(it.title || "")))
-      it.title = it.info;
+      it.title = rowTopic && !isWeekNote(rowTopic) && !FIELD_KEYS.some((f) => it[f].length) ? curTopic : it.info;
     if (it.title || FIELD_KEYS.some((f) => it[f].length) || it.links.length) {
       items.push(it);
       prev = it;
