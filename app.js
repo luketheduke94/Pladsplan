@@ -25,6 +25,27 @@ const EXAMPLE_NAME = CFG.exampleClassName || "Eksempelklasse";
 const IN_ARTIFACT = !!(window.claude && typeof window.claude.use === "function");
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+// Filer over 25 MB afvises, før de læses: en meget stor (eller ondsindet) fil kan ellers få siden til at gå i stå
+const MAX_FILE_MB = 25;
+function fileTooBig(f) {
+  if (f && f.size > MAX_FILE_MB * 1024 * 1024) {
+    alert(`Filen “${f.name}” er for stor (${Math.round(f.size / 1048576)} MB). Programmet læser kun filer op til ${MAX_FILE_MB} MB.`);
+    return true;
+  }
+  return false;
+}
+document.addEventListener(
+  "change",
+  (e) => {
+    const t = e.target;
+    if (t && t.type === "file" && [...(t.files || [])].some(fileTooBig)) {
+      e.stopImmediatePropagation();
+      t.value = "";
+    }
+  },
+  true,
+);
+
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 // ================= data =================
@@ -52,8 +73,10 @@ function emptyClass(name) {
     layout: L,
     rules: {
       newNb: true,
+      nbWeeks: 1,
       nbMode: "side",
       newSeat: true,
+      mix: false,
       spread: true,
       rotate: true,
       avoid: [],
@@ -109,13 +132,24 @@ function normalizeClass(c) {
   c.layout = c.rooms[c.room].layout;
   c.plan = c.rooms[c.room].plan;
   c.tags = c.tags || [];
+  c.gender = c.gender || {};
   c.presets = c.presets || [];
   c.notes = c.notes || "";
   return c;
 }
+// Inde i Klassehjælper kan data komme fra en fil på computeren i stedet for fra browseren:
+// Klassehjælper sætter window.__ppBoot = { db: "json" | null, noLocal: true } før planlæggeren starter.
+const PP_BOOT = (() => {
+  try {
+    return (window.parent !== window && window.parent.__ppBoot) || null;
+  } catch (e) {
+    return null;
+  }
+})();
+let LOCAL_SAVE = !(PP_BOOT && PP_BOOT.noLocal);
 function loadDB() {
   try {
-    const t = localStorage.getItem(STORE_KEY);
+    const t = PP_BOOT ? PP_BOOT.db : localStorage.getItem(STORE_KEY);
     if (!t) return null;
     const d = JSON.parse(t);
     if (d.classes) {
@@ -146,13 +180,23 @@ function dbJson() {
   });
 }
 function persistLocal() {
+  if (!LOCAL_SAVE) return;
   try {
     localStorage.setItem(STORE_KEY, dbJson());
   } catch (e) {}
 }
+if (!LOCAL_SAVE)
+  try {
+    localStorage.removeItem(STORE_KEY);
+  } catch (e) {}
 function persist() {
   persistLocal();
   if (typeof shDirty === "function") shDirty();
+  // Når planlæggeren ligger inde i Klassehjælper, får Klassehjælper besked om ændringer.
+  if (window.PP && PP.onChange)
+    try {
+      PP.onChange();
+    } catch (e) {}
 }
 const roomName = () => (C.rooms[C.room] && C.rooms[C.room].name) || "";
 const fullTitle = () => (C.className || "") + (C.rooms.length > 1 ? " – " + roomName() : "");
@@ -167,6 +211,8 @@ function checkpoint() {
 }
 function undo() {
   if (!undoStack.length) return;
+  gsel = null;
+  pasteMode = false;
   C = JSON.parse(undoStack.pop());
   C.layout = C.rooms[C.room].layout;
   C.plan = C.rooms[C.room].plan;
@@ -186,7 +232,10 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     undo();
   }
-  if (e.key === "Escape") closeBoard();
+  if (e.key === "Escape") {
+    if ($("rnd").style.display === "flex") return closeRnd();
+    closeBoard();
+  }
   if ($("board").style.display === "flex") {
     if (e.key === "ArrowLeft") stepWeek(-1, true);
     if (e.key === "ArrowRight") stepWeek(1, true);
@@ -392,6 +441,100 @@ function showTab(t) {
 }
 
 // ================= students =================
+// ---------- korte elevnavne ----------
+// Efternavne fjernes automatisk. Har flere elever samme fornavn, får de forbogstavet fra
+// efternavnet ("Anna B", "Anna K"); er det også ens, bruges flere bogstaver ("Ole VJ", "Anna Ka").
+// "Larsen, Ole" (efternavn først, som i mange udtræk) vendes om. Navne, der allerede har et
+// forbogstav ("Anna B", "Ole VJ"), bliver stående.
+function shortNames(lines) {
+  const isTag = (x) => /^\p{L}\.?$/u.test(x) || /^\p{Lu}{2,3}$/u.test(x);
+  const capF = (f) => f.replace(/(^|-)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+  let cut = 0;
+  const ents = lines
+    .map((raw) => {
+      let s = String(raw || "")
+        .replace(/\t.*/, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!s) return null;
+      if (s.includes(",")) {
+        const i = s.indexOf(",");
+        const a = s.slice(0, i).trim(),
+          b = s.slice(i + 1).trim();
+        if (a && b) s = b + " " + a;
+      }
+      const t = s.split(" ");
+      const first = capF(t[0]);
+      const rest = t.slice(1);
+      if (rest.length && rest.every(isTag))
+        return { first, tag: rest.map((x) => x.replace(".", "").toUpperCase()).join(""), sur: [] };
+      if (rest.length) cut++;
+      return { first, tag: "", sur: rest };
+    })
+    .filter(Boolean);
+  const low = (x) => x.toLowerCase();
+  const cnt = {};
+  ents.forEach((e) => (cnt[low(e.first)] = (cnt[low(e.first)] || 0) + 1));
+  ents.forEach((e) => {
+    e.name = e.tag ? e.first + " " + e.tag : e.first;
+    if (!e.tag && e.sur.length && cnt[low(e.first)] > 1)
+      e.name = e.first + " " + e.sur.at(-1)[0].toUpperCase();
+  });
+  // stadig ens? prøv forbogstaverne fra alle efternavne, derefter to bogstaver, til sidst et tal
+  const steps = [
+    (e) => e.first + " " + e.sur.map((x) => x[0].toUpperCase()).join(""),
+    (e) => e.first + " " + capF(e.sur.at(-1).slice(0, 2).toLowerCase()),
+  ];
+  steps.forEach((f) => {
+    const c = {};
+    ents.forEach((e) => (c[low(e.name)] = (c[low(e.name)] || 0) + 1));
+    ents.forEach((e) => {
+      if (c[low(e.name)] > 1 && e.sur.length) e.name = f(e);
+    });
+  });
+  const seen = {};
+  let tagged = 0;
+  const names = ents.map((e) => {
+    const k = low(e.name);
+    seen[k] = (seen[k] || 0) + 1;
+    if (e.name !== e.first && !e.tag) tagged++;
+    return seen[k] > 1 ? e.name + " " + seen[k] : e.name;
+  });
+  // elever med samme fornavn, hvor efternavnet ikke kendes (de står uden forbogstav)
+  const unknown = [
+    ...new Set(
+      ents.filter((e) => !e.tag && !e.sur.length && cnt[low(e.first)] > 1).map((e) => e.first),
+    ),
+  ];
+  return { names, cut, tagged, unknown };
+}
+
+function namesShorten() {
+  const raw = $("students").value.split(/\r?\n/);
+  const r = shortNames(raw);
+  const same =
+    r.names.join("\n") ===
+    raw
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .join("\n");
+  if (same) return;
+  checkpoint();
+  C.students = r.names;
+  persist();
+  renderStudents();
+  const bits = [];
+  if (r.cut) bits.push(`efternavne fjernet for ${r.cut} ${r.cut === 1 ? "elev" : "elever"}`);
+  if (r.tagged) bits.push(`${r.tagged} med samme fornavn har fået forbogstav`);
+  if (bits.length) toast("✂️ " + bits.join(" · ").replace(/^./, (c) => c.toUpperCase()));
+  if (r.unknown.length)
+    toast(
+      `Der er flere, der hedder ${r.unknown.join(", ")}. Skriv selv forbogstavet ved den, der mangler.`,
+      "bad",
+    );
+}
+$("students").addEventListener("paste", () => setTimeout(namesShorten, 0));
+$("students").addEventListener("change", namesShorten);
 function cleanNames() {
   return $("students")
     .value.split(/\r?\n/)
@@ -442,6 +585,112 @@ $("btnSort").onclick = () => {
 
 // ================= layout & geometry =================
 const isSeat = (v) => v === "u" || v === "d" || v === "l" || v === "r";
+// Farver til tegningerne. Et design kan overskrive dem med window.PLADSPLAN_THEME.
+const THEME = Object.assign(
+  {
+    room: "#fbfaf8",
+    roomLine: "#dcd6cb",
+    board: "#4a5a4f",
+    boardText: "#ffffff",
+    window: "#bfd0dc",
+    desk: "#e4d5b7",
+    deskByRow: null, // fx ["#ffd6a5", "#caffbf"]: bordene får en farve pr. række
+    deskLine: "#c4ae86",
+    deskDash: "#cdbb98",
+    seatNo: "#7c6845",
+    chair: "#5c5a55",
+    name: "#2f2e2b",
+    halo: "#fbfaf8",
+    hit: "#f1ddd4",
+    hitLine: "#b0654f",
+    pick: "#dde6ee",
+    pickLine: "#5b7083",
+    furnLabel: "#6c6a64",
+    bg3d: "#f3f1ec",
+    floor3d: "#b5b0a6",
+    wall3d: "#f3efe4",
+    chair3d: "#4a4844",
+    legs3d: "#9aa0a6",
+    groups: [
+      "#ead9c2",
+      "#d7e3d2",
+      "#d6e0ea",
+      "#e8d8de",
+      "#dfd9ea",
+      "#ece5c6",
+      "#d3e5e1",
+      "#ead4cd",
+      "#e0e4cb",
+      "#ddd8cf",
+    ],
+    stats: ["#edf2ec", "#d5e2d4", "#efe3c4", "#e9cfc4"],
+    furn: {},
+  },
+  window.PLADSPLAN_THEME || {},
+);
+// Print og filer bruger altid lyse farver, også når skærmen bruger et mørkt design.
+const THEME_SCREEN = Object.assign({}, THEME);
+const THEME_PRINT = Object.assign(
+  {},
+  THEME,
+  {
+    room: "#ffffff",
+    roomLine: "#cccccc",
+    board: "#4a5a4f",
+    boardText: "#ffffff",
+    window: "#bfd0dc",
+    deskLine: "#b9a57f",
+    deskDash: "#c9b892",
+    seatNo: "#6b5a3a",
+    chair: "#666666",
+    name: "#222222",
+    halo: "#ffffff",
+    furnLabel: "#666666",
+  },
+  THEME.print || {},
+);
+function printSvg(wk, opt) {
+  Object.assign(THEME, THEME_PRINT);
+  try {
+    return svg2d(wk, opt);
+  } finally {
+    Object.assign(THEME, THEME_SCREEN);
+  }
+}
+const deskColor = (G, t) =>
+  THEME.deskByRow && t.seats.length
+    ? THEME.deskByRow[(G.rowIdx[t.seats[0]] - 1) % THEME.deskByRow.length]
+    : THEME.desk;
+// Inventar: tæller ikke som pladser. w/d/h er standardmål i meter (bredde, dybde, højde).
+const FURN = {
+  D: { name: "Dør", short: "Dør", label: "DØR", color: "#b39279", w: 0.6, d: 0.76, h: 2.0 },
+  T: { name: "Lærerbord", short: "L", label: "LÆRER", color: "#8d97a0", w: 1.1, d: 0.6, h: 0.75 },
+  M: {
+    name: "Smartboard",
+    short: "SB",
+    label: "SMARTBOARD",
+    color: "#3f4d58",
+    w: 1.6,
+    d: 0.12,
+    h: 1.0,
+  },
+  B: { name: "Reol", short: "Re", label: "REOL", color: "#a48f70", w: 0.9, d: 0.4, h: 1.6 },
+  K: { name: "Skab", short: "Sk", label: "SKAB", color: "#958877", w: 0.8, d: 0.55, h: 1.9 },
+  W: { name: "Vask", short: "Va", label: "VASK", color: "#9fb3bf", w: 0.6, d: 0.5, h: 0.9 },
+  G: {
+    name: "Grupperum / sofa",
+    short: "So",
+    label: "SOFA",
+    color: "#b4a3b8",
+    w: 1.6,
+    d: 0.8,
+    h: 0.8,
+  },
+  P: { name: "Plante", short: "Pl", label: "PLANTE", color: "#86a07f", w: 0.5, d: 0.5, h: 1.1 },
+  X: { name: "Andet", short: "–", label: "", color: "#bdb6aa", w: 0.7, d: 0.7, h: 0.8 },
+};
+for (const k in THEME.furn || {}) if (FURN[k]) FURN[k].color = THEME.furn[k];
+const isFurn = (v) => !!FURN[v];
 const FACE_BOARD = { top: "u", bottom: "d", left: "l", right: "r" };
 function distFromBoard(L, r, c) {
   return L.board === "bottom"
@@ -611,12 +860,7 @@ function geoGrid(L) {
   placed.forEach((t, ti) => {
     for (let k = 0; k < t.n; k++) pos[t.seats[k]] = Object.assign(seatWorld(t, k), { t: ti, k });
   });
-  const objs = [];
-  for (let r = 0; r < L.rows; r++)
-    for (let c = 0; c < L.cols; c++) {
-      const v = L.cells[r][c];
-      if (v === "D" || v === "T") objs.push({ type: v, x: (c + 0.5) * CW, y: (r + 0.5) * CH });
-    }
+  const objs = gridObjects(L);
   return {
     seats,
     n,
@@ -635,6 +879,41 @@ function geoGrid(L) {
     W: L.cols * CW,
     H: L.rows * CH,
   };
+}
+// Samler inventar i gitteret: flere felter ved siden af hinanden med samme slags bliver ét stykke.
+function gridObjects(L) {
+  const used = new Set(),
+    objs = [];
+  const at = (r, c) => (L.cells[r] ? L.cells[r][c] : 0);
+  for (let r = 0; r < L.rows; r++)
+    for (let c = 0; c < L.cols; c++) {
+      const v = at(r, c);
+      if (!isFurn(v) || used.has(r + "," + c)) continue;
+      let len = 1;
+      while (at(r, c + len) === v && !used.has(r + "," + (c + len))) len++;
+      if (len > 1) {
+        for (let k = 0; k < len; k++) used.add(r + "," + (c + k));
+        objs.push({
+          type: v,
+          x: (c + len / 2) * CW,
+          y: (r + 0.5) * CH,
+          w: len * CW - 0.06,
+          rot: 0,
+        });
+        continue;
+      }
+      let vl = 1;
+      while (at(r + vl, c) === v && !used.has(r + vl + "," + c)) vl++;
+      for (let k = 0; k < vl; k++) used.add(r + k + "," + c);
+      if (vl > 1)
+        objs.push({ type: v, x: (c + 0.5) * CW, y: (r + vl / 2) * CH, w: vl * CH - 0.06, rot: 90 });
+      else objs.push({ type: v, x: (c + 0.5) * CW, y: (r + 0.5) * CH, rot: 0 });
+    }
+  return objs;
+}
+function furnSize(o) {
+  const f = FURN[o.type] || FURN.X;
+  return { w: o.w || f.w, d: o.d || f.d, h: f.h };
 }
 function geoFree(L) {
   const W = +L.roomW || 8,
@@ -758,16 +1037,277 @@ function updateToolLabels() {
   const base = { u: "↑ Op", d: "↓ Ned", l: "← Venstre", r: "→ Højre" };
   document.querySelectorAll(".tool").forEach((b) => {
     const f = b.dataset.f;
-    if (base[f]) b.textContent = base[f] + (f === fb ? " (mod tavlen)" : "");
+    if (!base[f]) return;
+    // Knapper med data-icon viser kun pilen; teksten står i værktøjstippet.
+    if (b.dataset.icon !== undefined) {
+      b.title = base[f] + (f === fb ? " (mod tavlen)" : "");
+      b.classList.toggle("toboard", f === fb);
+    } else b.textContent = base[f] + (f === fb ? " (mod tavlen)" : "");
   });
 }
-document.querySelectorAll(".tool").forEach(
-  (b) =>
-    (b.onclick = () => {
-      tool = b.dataset.f === "0" ? 0 : b.dataset.f;
-      document.querySelectorAll(".tool").forEach((x) => x.classList.toggle("on", x === b));
-    }),
-);
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll(".tool").forEach((x) => x.classList.toggle("on", x.dataset.f === t));
+  $("mFurn").classList.toggle("on", isFurn(t));
+  const fs = $("furnSum");
+  if (fs.dataset.icon !== undefined)
+    fs.innerHTML = "🪴<small>" + esc(isFurn(t) ? FURN[t].name : "Inventar") + "</small>";
+  else fs.textContent = isFurn(t) ? "Inventar: " + FURN[t].name : "Inventar";
+  if (t !== "SEL") {
+    gsel = null;
+    pasteMode = false;
+  }
+  paintSelection();
+}
+document.querySelectorAll(".tool").forEach((b) => (b.onclick = () => setTool(b.dataset.f)));
+const furnMenu = (attr) =>
+  Object.entries(FURN)
+    .map(
+      ([k, f]) =>
+        `<button ${attr}="${k}"><span class="furnitem" style="background:${f.color}"></span>${f.name}</button>`,
+    )
+    .join("");
+$("furnPop").innerHTML = furnMenu("data-furn");
+$("furnPop").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-furn]");
+  if (b) setTool(b.dataset.furn);
+});
+
+// ----- markering i gitteret -----
+let gsel = null, // {r0,c0,r1,c1}
+  selDrag = null,
+  clip = null,
+  pasteMode = false;
+const inSel = (r, c) => gsel && r >= gsel.r0 && r <= gsel.r1 && c >= gsel.c0 && c <= gsel.c1;
+function normSel(a, b) {
+  return {
+    r0: Math.min(a.r, b.r),
+    r1: Math.max(a.r, b.r),
+    c0: Math.min(a.c, b.c),
+    c1: Math.max(a.c, b.c),
+  };
+}
+function paintSelection(target) {
+  const g = $("grid");
+  const hasSel = !!gsel && tool === "SEL";
+  $("selSlot").style.display = tool === "SEL" ? "" : "none";
+  $("selBar").style.display = hasSel && !pasteMode ? "flex" : "none";
+  $("pasteBar").style.display = pasteMode ? "flex" : "none";
+  $("selHint").style.display = tool === "SEL" && !hasSel && !pasteMode ? "flex" : "none";
+  if (!g) return;
+  g.querySelectorAll(".cell").forEach((d) => {
+    const r = +d.dataset.r,
+      c = +d.dataset.c;
+    d.classList.toggle("sel", hasSel && inSel(r, c));
+    d.classList.toggle(
+      "target",
+      !!target && r >= target.r0 && r <= target.r1 && c >= target.c0 && c <= target.c1,
+    );
+  });
+  if (hasSel) {
+    let n = 0;
+    for (let r = gsel.r0; r <= gsel.r1; r++)
+      for (let c = gsel.c0; c <= gsel.c1; c++) if (isSeat(C.layout.cells[r][c])) n++;
+    $("selInfo").textContent =
+      `Markeret: ${gsel.r1 - gsel.r0 + 1} × ${gsel.c1 - gsel.c0 + 1} felter, ${n} pladser`;
+  }
+}
+// Flytter/ændrer indholdet af markeringen. place(r, c, v) -> [nr, nc, nv]. Overskriver aldrig noget uden for markeringen.
+function transformSel(place, newSel) {
+  const L = C.layout,
+    items = [];
+  for (let r = gsel.r0; r <= gsel.r1; r++)
+    for (let c = gsel.c0; c <= gsel.c1; c++) if (L.cells[r][c]) items.push([r, c, L.cells[r][c]]);
+  const moved = items.map(([r, c, v]) => place(r, c, v));
+  for (const [r, c] of moved)
+    if (r < 0 || c < 0 || r >= L.rows || c >= L.cols) {
+      toast("Det er der ikke plads til i gitteret. Tilføj en række eller kolonne først.", "bad");
+      return false;
+    }
+  for (const [r, c] of moved)
+    if (L.cells[r][c] && !inSel(r, c)) {
+      toast("Der står allerede noget dér. Flyt eller slet det først.", "bad");
+      return false;
+    }
+  checkpoint();
+  for (const [r, c] of items) L.cells[r][c] = 0;
+  for (const [r, c, v] of moved) L.cells[r][c] = v;
+  gsel = newSel;
+  layoutChanged();
+  return true;
+}
+const TURN = { u: "d", d: "u", l: "r", r: "l" },
+  CW90 = { u: "r", r: "d", d: "l", l: "u" },
+  MIRROR = { l: "r", r: "l", u: "u", d: "d" };
+function selAction(a) {
+  if (!gsel) return;
+  const L = C.layout,
+    s = gsel,
+    h = s.r1 - s.r0,
+    w = s.c1 - s.c0;
+  const shift = (dr, dc) =>
+    transformSel((r, c, v) => [r + dr, c + dc, v], {
+      r0: s.r0 + dr,
+      r1: s.r1 + dr,
+      c0: s.c0 + dc,
+      c1: s.c1 + dc,
+    });
+  if (a === "left") shift(0, -1);
+  if (a === "right") shift(0, 1);
+  if (a === "up") shift(-1, 0);
+  if (a === "down") shift(1, 0);
+  if (a === "turn") transformSel((r, c, v) => [s.r0 + s.r1 - r, s.c0 + s.c1 - c, TURN[v] || v], s);
+  if (a === "mirror") transformSel((r, c, v) => [r, s.c0 + s.c1 - c, MIRROR[v] || v], s);
+  if (a === "rot")
+    transformSel((r, c, v) => [s.r0 + (c - s.c0), s.c0 + (h - (r - s.r0)), CW90[v] || v], {
+      r0: s.r0,
+      r1: s.r0 + w,
+      c0: s.c0,
+      c1: s.c0 + h,
+    });
+  if (a === "del") {
+    checkpoint();
+    for (let r = s.r0; r <= s.r1; r++) for (let c = s.c0; c <= s.c1; c++) L.cells[r][c] = 0;
+    layoutChanged();
+  }
+  if (a === "copy") {
+    clip = [];
+    for (let r = s.r0; r <= s.r1; r++) clip.push(L.cells[r].slice(s.c0, s.c1 + 1));
+    pasteMode = true;
+    paintSelection();
+  }
+  if (a === "delrows") {
+    if (h + 1 >= L.rows) return toast("Lokalet skal have mindst én række.", "bad");
+    checkpoint();
+    L.cells.splice(s.r0, h + 1);
+    L.rows -= h + 1;
+    gsel = null;
+    layoutChanged();
+  }
+  if (a === "delcols") {
+    if (w + 1 >= L.cols) return toast("Lokalet skal have mindst én kolonne.", "bad");
+    checkpoint();
+    L.cells.forEach((row) => row.splice(s.c0, w + 1));
+    L.cols -= w + 1;
+    gsel = null;
+    layoutChanged();
+  }
+  if (a === "none") {
+    gsel = null;
+    paintSelection();
+  }
+}
+$("selBar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sa]");
+  if (!b) return;
+  closeMenus();
+  selAction(b.dataset.sa);
+});
+$("pasteCancel").onclick = () => {
+  pasteMode = false;
+  paintSelection();
+};
+function pasteAt(r0, c0) {
+  const L = C.layout,
+    hh = clip.length,
+    ww = clip[0].length;
+  if (r0 + hh > L.rows || c0 + ww > L.cols)
+    return toast(
+      "Kopien kan ikke være der. Vælg et felt længere oppe eller til venstre, eller tilføj rækker/kolonner.",
+      "bad",
+    );
+  for (let i = 0; i < hh; i++)
+    for (let j = 0; j < ww; j++)
+      if (clip[i][j] && L.cells[r0 + i][c0 + j])
+        return toast("Der står allerede noget, hvor kopien skal ligge.", "bad");
+  checkpoint();
+  for (let i = 0; i < hh; i++)
+    for (let j = 0; j < ww; j++) if (clip[i][j]) L.cells[r0 + i][c0 + j] = clip[i][j];
+  pasteMode = false;
+  gsel = { r0, c0, r1: r0 + hh - 1, c1: c0 + ww - 1 };
+  layoutChanged();
+  toast("Kopien er indsat.");
+}
+function selDown(r, c) {
+  if (pasteMode) return pasteAt(r, c);
+  if (inSel(r, c)) selDrag = { mode: "move", from: { r, c }, to: { r, c } };
+  else {
+    selDrag = { mode: "new", from: { r, c } };
+    gsel = normSel({ r, c }, { r, c });
+  }
+  paintSelection();
+}
+function selOver(r, c) {
+  if (!selDrag) return;
+  if (selDrag.mode === "new") {
+    gsel = normSel(selDrag.from, { r, c });
+    paintSelection();
+  } else {
+    selDrag.to = { r, c };
+    const dr = r - selDrag.from.r,
+      dc = c - selDrag.from.c;
+    paintSelection({ r0: gsel.r0 + dr, r1: gsel.r1 + dr, c0: gsel.c0 + dc, c1: gsel.c1 + dc });
+  }
+}
+function selUp() {
+  if (!selDrag) return;
+  const d = selDrag;
+  selDrag = null;
+  if (d.mode === "move") {
+    const dr = d.to.r - d.from.r,
+      dc = d.to.c - d.from.c;
+    if (dr || dc) {
+      const s = gsel;
+      if (
+        !transformSel((r, c, v) => [r + dr, c + dc, v], {
+          r0: s.r0 + dr,
+          r1: s.r1 + dr,
+          c0: s.c0 + dc,
+          c1: s.c1 + dc,
+        })
+      )
+        paintSelection();
+    } else paintSelection();
+  }
+}
+document.addEventListener("keydown", (e) => {
+  if (tool !== "SEL" || !gsel || !$("s-lokale").classList.contains("on")) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const k = {
+    ArrowLeft: "left",
+    ArrowRight: "right",
+    ArrowUp: "up",
+    ArrowDown: "down",
+    Delete: "del",
+    Backspace: "del",
+  }[e.key];
+  if (k) {
+    e.preventDefault();
+    selAction(k);
+  }
+  if (e.key === "Escape") selAction("none");
+});
+// ----- indsæt række/kolonne -----
+$("gridBox").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ins]");
+  if (!b) return;
+  const L = C.layout,
+    k = +b.dataset.k;
+  if (b.dataset.ins === "r") {
+    if (L.rows >= 24) return toast("Der kan højst være 24 rækker.", "bad");
+    checkpoint();
+    L.cells.splice(k, 0, new Array(L.cols).fill(0));
+    L.rows++;
+    if (gsel && gsel.r0 >= k) (gsel.r0++, gsel.r1++);
+  } else {
+    if (L.cols >= 40) return toast("Der kan højst være 40 kolonner.", "bad");
+    checkpoint();
+    L.cells.forEach((row) => row.splice(k, 0, 0));
+    L.cols++;
+    if (gsel && gsel.c0 >= k) (gsel.c0++, gsel.c1++);
+  }
+  layoutChanged();
+});
 function renderGrid() {
   const L = C.layout;
   $("gRows").value = L.rows;
@@ -783,14 +1323,19 @@ function renderGrid() {
       const v = L.cells[r][c];
       if (isSeat(v))
         cells += `<div class="cell seat" data-r="${r}" data-c="${c}"><span>${num[r + "," + c]}</span><span class="ar">${ARROW[v]}</span></div>`;
-      else if (v === "D") cells += `<div class="cell door" data-r="${r}" data-c="${c}">Dør</div>`;
-      else if (v === "T") cells += `<div class="cell teach" data-r="${r}" data-c="${c}">L</div>`;
+      else if (isFurn(v))
+        cells += `<div class="cell furn" data-r="${r}" data-c="${c}" style="background:${FURN[v].color}" title="${FURN[v].name}">${FURN[v].short}</div>`;
       else cells += `<div class="cell" data-r="${r}" data-c="${c}"></div>`;
     }
   const W = L.cols * 33 - 3,
     H = L.rows * 33 - 3;
-  const bar = `<div class="boardbar" style="${L.board === "left" || L.board === "right" ? `writing-mode:vertical-rl;height:${H}px;width:22px;margin-top:6px` : `width:${W}px`}">TAVLE</div>`;
-  const grid = `<div id="grid" class="grid" style="grid-template-columns:repeat(${L.cols},30px)">${cells}</div>`;
+  const bar = `<div class="boardbar" style="${L.board === "left" || L.board === "right" ? `writing-mode:vertical-rl;height:${H}px;width:22px;margin-top:22px` : `width:${W}px;margin-left:18px`}">TAVLE</div>`;
+  let ins = "";
+  for (let k = 0; k <= L.cols; k++)
+    ins += `<button class="ins" data-ins="c" data-k="${k}" style="left:${k * 33 - 9}px;top:-17px" title="Indsæt en kolonne her">+</button>`;
+  for (let k = 0; k <= L.rows; k++)
+    ins += `<button class="ins" data-ins="r" data-k="${k}" style="top:${k * 33 - 9}px;left:-18px" title="Indsæt en række her">+</button>`;
+  const grid = `<div class="gwrap"><div id="grid" class="grid" style="grid-template-columns:repeat(${L.cols},30px)">${cells}</div>${ins}</div>`;
   let h;
   if (L.board === "top") h = bar + grid;
   else if (L.board === "bottom") h = grid + `<div style="margin-top:4px">${bar}</div>`;
@@ -798,6 +1343,7 @@ function renderGrid() {
     h = `<div style="display:flex;gap:6px;align-items:flex-start">${L.board === "left" ? bar + grid : grid + bar}</div>`;
   $("gridBox").innerHTML = h;
   $("seatCount").textContent = seats.length + " pladser · " + C.students.length + " elever";
+  paintSelection();
 }
 function paintValue(r, c) {
   const cur = C.layout.cells[r][c] || 0;
@@ -812,6 +1358,7 @@ function cellAt(e) {
 $("gridBox").addEventListener("mousedown", (e) => {
   const d = cellAt(e);
   if (!d) return;
+  if (tool === "SEL") return selDown(+d.dataset.r, +d.dataset.c);
   checkpoint();
   const r = +d.dataset.r,
     c = +d.dataset.c;
@@ -820,6 +1367,11 @@ $("gridBox").addEventListener("mousedown", (e) => {
   layoutChanged();
 });
 $("gridBox").addEventListener("mouseover", (e) => {
+  if (selDrag) {
+    const d = cellAt(e);
+    if (d) selOver(+d.dataset.r, +d.dataset.c);
+    return;
+  }
   if (painting === null) return;
   const d = cellAt(e);
   if (!d) return;
@@ -836,6 +1388,7 @@ $("gridBox").addEventListener(
     const d = cellAt(e);
     if (!d) return;
     e.preventDefault();
+    if (tool === "SEL") return selDown(+d.dataset.r, +d.dataset.c);
     checkpoint();
     const r = +d.dataset.r,
       c = +d.dataset.c;
@@ -848,6 +1401,14 @@ $("gridBox").addEventListener(
 $("gridBox").addEventListener(
   "touchmove",
   (e) => {
+    if (selDrag) {
+      const d = cellAt(e);
+      if (d) {
+        e.preventDefault();
+        selOver(+d.dataset.r, +d.dataset.c);
+      }
+      return;
+    }
     if (painting === null) return;
     const d = cellAt(e);
     if (!d) return;
@@ -861,8 +1422,14 @@ $("gridBox").addEventListener(
   },
   { passive: false },
 );
-window.addEventListener("mouseup", () => (painting = null));
-window.addEventListener("touchend", () => (painting = null));
+window.addEventListener("mouseup", () => {
+  painting = null;
+  selUp();
+});
+window.addEventListener("touchend", () => {
+  painting = null;
+  selUp();
+});
 function layoutChanged() {
   persist();
   renderLokale();
@@ -882,7 +1449,7 @@ function renderLokale() {
   $("boardSide").value = L.board;
   $("lokHelp").innerHTML = free
     ? "Træk bordene derhen, hvor de står. Klik på et bord for at dreje det, ændre antal pladser, kopiere eller slette det."
-    : "Vælg et værktøj og klik på felterne, eller træk hen over dem. Klik igen med samme værktøj for at fjerne. Pilen viser, hvilken vej eleven kigger. Et tomt felt mellem pladser er en gang.";
+    : "Vælg et værktøj og klik på felterne, eller træk hen over dem. Klik på en plads, der allerede vender samme vej, for at fjerne den, og træk videre for at fjerne flere. Klikker du på en plads med en anden retning, bliver den vendt. Med <b>Markér</b> kan du flytte, kopiere, vende eller slette mange felter på én gang. Pilen viser, hvilken vej eleven kigger. Et tomt felt mellem pladser er en gang.";
   $("lokFoot").innerHTML = free
     ? "Pladserne nummereres fra tavlen. <b>Sidekammerater</b> er dem ved samme bord og dem ved et bord lige ved siden af, der vender samme vej. <b>Tæt på</b> er pladser inden for cirka én plads til siden og ét bord foran eller bagved."
     : "Pladserne nummereres række for række fra tavlen. Pladser ved siden af hinanden, der vender samme vej, er <b>sidekammerater</b>. Alle felter lige omkring en plads, også foran, bagved og skråt, tæller som <b>tæt på</b>.";
@@ -898,7 +1465,7 @@ const r05 = (v) => Math.round(v * 20) / 20;
 function gridToFree(L) {
   const G = geoGrid(L);
   L.free = G.placed.map((t) => ({ x: r05(t.cx), y: r05(t.cy), rot: t.rot, n: t.n }));
-  L.objs = G.objs.map((o) => ({ type: o.type, x: r05(o.x), y: r05(o.y) }));
+  L.objs = G.objs.map((o) => ({ type: o.type, x: r05(o.x), y: r05(o.y), rot: o.rot || 0, w: o.w }));
   L.roomW = Math.max(4, Math.ceil(G.W * 2) / 2);
   L.roomH = Math.max(4, Math.ceil(G.H * 2) / 2);
 }
@@ -930,15 +1497,15 @@ function renderFree(dragging) {
     hasO = selO >= 0 && L.objs[selO];
   $("fDel").style.display = hasT || hasO ? "" : "none";
   $("fNone").style.display = hasT || hasO ? "none" : "";
-  $("fSel").querySelector(".tOnly").style.display = hasT ? "flex" : "none";
+  $("fSel").querySelector(".tOnly").style.display = hasT || hasO ? "flex" : "none";
+  $("fN").parentElement.style.display = hasT ? "" : "none";
   $("fSelName").textContent = hasT
     ? "Valgt bord"
     : hasO
-      ? L.objs[selO].type === "D"
-        ? "Valgt: dør"
-        : "Valgt: lærerbord"
+      ? "Valgt: " + (FURN[L.objs[selO].type] || FURN.X).name.toLowerCase()
       : "";
   $("fSelName").style.display = hasT || hasO ? "" : "none";
+  if (hasO && !dragging) $("fRot").value = L.objs[selO].rot || 0;
   if (hasT && !dragging) {
     $("fRot").value = L.free[selT].rot;
     $("fN").value = L.free[selT].n;
@@ -1002,21 +1569,24 @@ window.addEventListener("pointerup", () => {
     }
   }
 });
+function selObj() {
+  return selT >= 0 ? C.layout.free[selT] : selO >= 0 ? C.layout.objs[selO] : null;
+}
 function selTable() {
   return selT >= 0 ? C.layout.free[selT] : null;
 }
 function rotSel(d) {
-  const t = selTable();
+  const t = selObj();
   if (!t) return;
   checkpoint();
-  t.rot = (((t.rot + d) % 360) + 360) % 360;
+  t.rot = ((((t.rot || 0) + d) % 360) + 360) % 360;
   persist();
   renderFree();
 }
 $("fRotL").onclick = () => rotSel(-15);
 $("fRotR").onclick = () => rotSel(15);
 $("fRot").onchange = (e) => {
-  const t = selTable();
+  const t = selObj();
   if (!t) return;
   checkpoint();
   t.rot = (((+e.target.value || 0) % 360) + 360) % 360;
@@ -1032,6 +1602,20 @@ $("fN").onchange = (e) => {
   renderFree();
 };
 $("fCopy").onclick = () => {
+  if (selO >= 0) {
+    const o = C.layout.objs[selO];
+    checkpoint();
+    C.layout.objs.push(
+      Object.assign({}, o, {
+        x: Math.min(C.layout.roomW, o.x + 0.3),
+        y: Math.min(C.layout.roomH, o.y + 0.3),
+      }),
+    );
+    selO = C.layout.objs.length - 1;
+    persist();
+    renderFree();
+    return;
+  }
   const t = selTable();
   if (!t) return;
   checkpoint();
@@ -1067,22 +1651,24 @@ $("fAdd").onclick = () => {
   persist();
   renderFree();
 };
-$("fAddD").onclick = () => {
+$("fFurnPop").innerHTML = furnMenu("data-ffurn");
+$("fFurnPop").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ffurn]");
+  if (!b) return;
+  closeMenus();
   checkpoint();
-  C.layout.objs.push({ type: "D", x: 0.4, y: C.layout.roomH - 0.5 });
-  selO = C.layout.objs.length - 1;
+  const L = C.layout,
+    type = b.dataset.ffurn;
+  const pos = { D: [0.4, L.roomH - 0.5], T: [1.2, 0.5], M: [L.roomW / 2, 0.15] }[type] || [
+    L.roomW - 0.6,
+    L.roomH / 2,
+  ];
+  L.objs.push({ type, x: r05(pos[0]), y: r05(pos[1]), rot: 0 });
+  selO = L.objs.length - 1;
   selT = -1;
   persist();
   renderFree();
-};
-$("fAddT").onclick = () => {
-  checkpoint();
-  C.layout.objs.push({ type: "T", x: 1.2, y: 0.5 });
-  selO = C.layout.objs.length - 1;
-  selT = -1;
-  persist();
-  renderFree();
-};
+});
 $("fFromGrid").onclick = () => {
   checkpoint();
   gridToFree(C.layout);
@@ -1256,7 +1842,7 @@ $("gCols").onchange = (e) => {
 );
 $("btnFill").onclick = () => {
   checkpoint();
-  const f = isSeat(tool) ? tool : FACE_BOARD[C.layout.board];
+  const f = isSeat(tool) || isFurn(tool) ? tool : FACE_BOARD[C.layout.board];
   C.layout.cells = C.layout.cells.map((r) => r.map(() => f));
   layoutChanged();
 };
@@ -1280,10 +1866,31 @@ function fillSelect(sel) {
     .join("");
 }
 let editingTag = -1;
+function exportRulesBtn() {
+  if (!document.documentElement.classList.contains("embed") || $("btnRulesToGroups")) return;
+  const card = $("avoidList").closest(".card");
+  card.insertAdjacentHTML(
+    "beforebegin",
+    `<div class="card embed-only" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>👥 Brug reglerne til grupper</b><div class="help" style="margin:2px 0 0">Send “må ikke sidde sammen”, “skal sidde sammen” og mærker, der skal spredes, over til fanen Grupper.</div></div><button class="b primary" id="btnRulesToGroups">Send til Grupper</button></div>`,
+  );
+  $("btnRulesToGroups").onclick = () =>
+    window.PP.onExportRules && window.PP.onExportRules(window.PP.rules(C.id));
+}
 function renderRules() {
+  exportRulesBtn();
   const R = C.rules;
   $("rNewNb").checked = R.newNb;
   $("nbMode").value = R.nbMode;
+  nbWeeksUi();
+  $("nbWeeks").value = String(R.nbWeeks ?? 1);
+  const nbTxt = $("rNewNb").closest("label").querySelector("small");
+  if (nbTxt)
+    nbTxt.textContent =
+      +R.nbWeeks === 0
+        ? "Ingen sidder ved siden af den samme to gange i hele perioden."
+        : +R.nbWeeks > 1
+          ? `Ikke ved siden af den samme i ${R.nbWeeks} uger.`
+          : "Ikke ved siden af den samme to uger i træk.";
   $("rNewSeat").checked = R.newSeat;
   $("rSpread").checked = R.spread;
   $("rRotate").checked = R.rotate;
@@ -1311,10 +1918,11 @@ function renderRules() {
     R.place
       .map(
         (p, i) =>
-          `<span class="pill">${esc(p.name)}: ${p.type === "front" ? "forreste " + p.val + " række" + (p.val > 1 ? "r" : "") : "fast plads " + p.val}${flag(p.name)}<button data-i="${i}" data-k="place" title="Fjern">×</button></span>`,
+          `<span class="pill">${esc(p.name)}: ${p.type === "front" ? "forreste " + p.val + " række" + (p.val > 1 ? "r" : "") : p.type === "board" ? "tæt på tavlen (" + p.val + " nærmeste)" : "fast plads " + p.val}${flag(p.name)}<button data-i="${i}" data-k="place" title="Fjern">×</button></span>`,
       )
       .join("") || `<span class="empty">Ingen endnu.</span>`;
   renderTagEditor();
+  renderMix();
 }
 function renderTagEditor() {
   const t = editingTag >= 0 ? C.tags[editingTag] : null;
@@ -1331,14 +1939,16 @@ function renderTagEditor() {
     $("tagRule").value = t.rule;
     $("tagVal").value = t.val || 2;
   }
-  $("tagValWrap").style.display = $("tagRule").value === "front" ? "flex" : "none";
+  tagValUi();
   $("btnAddTag").textContent = t ? "Gem ændringer" : "Gem mærke";
   const ruleTxt = (t) =>
     t.rule === "spread"
       ? "spredes"
       : t.rule === "front"
         ? "forreste " + t.val + " rækker"
-        : "kun mærke";
+        : t.rule === "board"
+          ? "tæt på tavlen"
+          : "kun mærke";
   $("tagList").innerHTML =
     C.tags
       .map(
@@ -1347,8 +1957,15 @@ function renderTagEditor() {
       )
       .join("") || `<span class="empty">Ingen mærker endnu.</span>`;
 }
+function tagValUi() {
+  const r = $("tagRule").value;
+  $("tagValWrap").style.display = r === "front" || r === "board" ? "flex" : "none";
+  const lbl = $("tagValWrap").querySelector("span");
+  if (lbl) lbl.textContent = r === "board" ? "Antal nærmeste pladser" : "Antal rækker";
+}
 $("tagRule").onchange = () => {
-  $("tagValWrap").style.display = $("tagRule").value === "front" ? "flex" : "none";
+  tagValUi();
+  if ($("tagRule").value === "board" && +$("tagVal").value < 3) $("tagVal").value = 6;
 };
 $("tagList").addEventListener("click", (e) => {
   const a = e.target.closest("a[data-e]");
@@ -1400,6 +2017,29 @@ $("btnAddTag").onclick = () => {
       persist();
     }),
 );
+// Vælg hvor mange uger der skal gå, før to elever må sidde ved siden af hinanden igen
+function nbWeeksUi() {
+  if ($("nbWeeks")) return;
+  const sel = document.createElement("select");
+  sel.id = "nbWeeks";
+  sel.className = "mini";
+  sel.title = "Hvor mange uger skal der gå, før de må sidde ved siden af hinanden igen?";
+  sel.innerHTML = [1, 2, 3, 4, 5, 6, 8, 10]
+    .map((w) => `<option value="${w}">${w === 1 ? "i 1 uge" : "i " + w + " uger"}</option>`)
+    .concat(`<option value="0">i hele perioden</option>`)
+    .join("");
+  $("nbMode").before(sel);
+  sel.onchange = (e) => {
+    checkpoint();
+    C.rules.nbWeeks = +e.target.value;
+    if (!C.rules.newNb) {
+      C.rules.newNb = true;
+      $("rNewNb").checked = true;
+    }
+    persist();
+    renderRules();
+  };
+}
 $("nbMode").onchange = (e) => {
   checkpoint();
   C.rules.nbMode = e.target.value;
@@ -1427,8 +2067,71 @@ $("btnAddTogether").onclick = () => {
   renderRules();
 };
 $("plType").onchange = () => {
-  $("plUnit").textContent = $("plType").value === "front" ? "rækker" : "";
+  const t = $("plType").value;
+  $("plUnit").textContent = t === "front" ? "rækker" : t === "board" ? "nærmeste pladser" : "";
+  if (t === "board" && +$("plVal").value < 3) $("plVal").value = 6;
 };
+// nye valgmuligheder sættes ind, så alle designs får dem
+(function addRuleOptions() {
+  if (!$("plType").querySelector('[value="board"]'))
+    $("plType").insertAdjacentHTML("beforeend", `<option value="board">Tæt på tavlen</option>`);
+  if (!$("tagRule").querySelector('[value="board"]'))
+    $("tagRule")
+      .querySelector('[value="none"]')
+      .insertAdjacentHTML("beforebegin", `<option value="board">Sidder tæt på tavlen</option>`);
+  // drenge og piger blandet
+  const host = $("rNewSeat").closest("label");
+  host.insertAdjacentHTML(
+    "afterend",
+    `<label class="switch"><input type="checkbox" id="rMix" /><i></i><span><b>Drenge og piger blandet</b><small>Sidekammeraterne er helst en dreng og en pige.</small>
+      <details id="mixBox" class="mixbox"><summary id="mixSum">Vælg hvem der er drenge og piger</summary><div id="mixList" class="mixlist"></div>
+      <div class="small muted" style="margin-top:4px">Klik på et navn for at skifte: 👦 dreng → 👧 pige → ingen.</div></details></span></label>`,
+  );
+  $("rMix").onchange = (e) => {
+    checkpoint();
+    C.rules.mix = e.target.checked;
+    persist();
+    renderRules();
+  };
+  // klik i listen må ikke slå reglen til og fra
+  $("mixBox").addEventListener("click", (e) => {
+    if (e.target.closest("summary")) {
+      e.preventDefault();
+      $("mixBox").open = !$("mixBox").open;
+    }
+    const b = e.target.closest("[data-g]");
+    if (b) {
+      e.preventDefault();
+      checkpoint();
+      C.gender = C.gender || {};
+      const n = b.dataset.g,
+        g = C.gender[n];
+      if (!g) C.gender[n] = "d";
+      else if (g === "d") C.gender[n] = "p";
+      else delete C.gender[n];
+      persist();
+      renderMix();
+    }
+    if (e.target.closest(".mixbox")) e.preventDefault();
+  });
+  setTimeout(renderMix, 0);
+})();
+function renderMix() {
+  if (!$("mixList")) return;
+  C.gender = C.gender || {};
+  $("rMix").checked = !!C.rules.mix;
+  const d = C.students.filter((n) => C.gender[n] === "d").length,
+    p = C.students.filter((n) => C.gender[n] === "p").length;
+  $("mixSum").textContent =
+    `Vælg hvem der er drenge og piger (${d} 👦 · ${p} 👧${d + p < C.students.length ? " · " + (C.students.length - d - p) + " mangler" : ""})`;
+  $("mixList").innerHTML =
+    C.students
+      .map((n) => {
+        const g = C.gender[n];
+        return `<button type="button" class="mixc ${g || ""}" data-g="${esc(n)}">${g === "d" ? "👦" : g === "p" ? "👧" : "·"} ${esc(n)}</button>`;
+      })
+      .join("") || `<span class="muted small">Skriv elevernes navne først.</span>`;
+}
 $("btnAddPlace").onclick = () => {
   const name = $("plName").value;
   if (!name) return;
@@ -1492,6 +2195,38 @@ function weekList() {
   }
   return out;
 }
+// Klassehjælper kan give skolens ferieuger med (fra skolens ferieplan)
+let schoolHol = null;
+const holNorm = (s) =>
+  String(s || "")
+    .split(/[ ,;]+/)
+    .map((x) => parseInt(x))
+    .filter((x) => x > 0)
+    .sort((a, b) => a - b)
+    .join(",");
+function holSchoolUi() {
+  let el = $("wHolSchool");
+  if (!schoolHol) return el && el.remove();
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "wHolSchool";
+    el.className = "small";
+    el.style.marginTop = "6px";
+    $("wHol").closest("label").after(el);
+  }
+  const same = holNorm(schoolHol.weeks) === holNorm(C.weeks.hol);
+  el.innerHTML = same
+    ? `<span class="muted">🌴 Ferieugerne følger ${esc(schoolHol.label)}.</span>`
+    : `<button class="b" id="btnHolSchool">🌴 Brug ${esc(schoolHol.label)}: ${esc(schoolHol.weeks)}</button>`;
+  const b = $("btnHolSchool");
+  if (b)
+    b.onclick = () => {
+      checkpoint();
+      C.weeks.hol = schoolHol.weeks;
+      persist();
+      renderWeeksInfo();
+    };
+}
 function renderWeeksInfo() {
   const W = C.weeks;
   $("wStartW").value = W.startW;
@@ -1499,6 +2234,7 @@ function renderWeeksInfo() {
   $("wEndW").value = W.endW;
   $("wEndY").value = W.endY;
   $("wHol").value = W.hol;
+  holSchoolUi();
   const wl = weekList();
   $("weekSummary").textContent = wl.length
     ? `${wl.length} skoleuger: ${wl.map((x) => x.w).join(", ")}`
@@ -1579,6 +2315,31 @@ function buildModel(L) {
           };
       }
   }
+  // pladsernes afstand til midten af tavlen (rang 0 = nærmest)
+  const bx = L.board === "left" ? 0 : L.board === "right" ? G.W : G.W / 2,
+    by = L.board === "top" || !L.board ? 0 : L.board === "bottom" ? G.H : G.H / 2;
+  const bd = G.pos.map((q, s) => [s, q ? Math.hypot((q.px ?? 0) - bx, (q.py ?? 0) - by) : 1e9]);
+  bd.sort((a, b) => a[1] - b[1]);
+  const boardRank = new Int32Array(G.n);
+  bd.forEach(([s], i) => (boardRank[s] = i));
+  const nearBoard = {};
+  for (const p of R.place)
+    if (p.type === "board" && p.name in idx)
+      nearBoard[idx[p.name]] = {
+        v: p.val,
+        why: `skal sidde tæt på tavlen (en af de ${p.val} nærmeste pladser)`,
+      };
+  for (const t of C.tags)
+    if (t.rule === "board")
+      for (const n of t.members)
+        if (n in idx && (!nearBoard[idx[n]] || nearBoard[idx[n]].v > t.val))
+          nearBoard[idx[n]] = {
+            v: t.val,
+            why: `har mærket "${t.name}" og skal sidde tæt på tavlen (en af de ${t.val} nærmeste pladser)`,
+          };
+  const gender = new Int8Array(N);
+  if (R.mix)
+    names.forEach((n, i) => (gender[i] = C.gender[n] === "d" ? 1 : C.gender[n] === "p" ? 2 : 0));
   const nbPairs = R.nbMode === "table" ? G.tablePairs : G.side;
   const togSame = G.tables.some((t) => t.length > 1);
   return {
@@ -1598,6 +2359,9 @@ function buildModel(L) {
     front,
     nbPairs,
     togSame,
+    boardRank,
+    nearBoard,
+    gender,
   };
 }
 function evaluate(M, p, ctx, detail) {
@@ -1655,6 +2419,13 @@ function evaluate(M, p, ctx, detail) {
       if (msgs) msgs.push(`${nm(a)} ${M.front[a].why}`);
     }
   }
+  for (const a in M.nearBoard) {
+    const s = seatOf[a];
+    if (s >= 0 && M.boardRank[s] >= M.nearBoard[a].v) {
+      hard++;
+      if (msgs) msgs.push(`${nm(a)} ${M.nearBoard[a].why}`);
+    }
+  }
   for (const a in M.fixed) {
     if (seatOf[a] !== M.fixed[a]) {
       hard++;
@@ -1675,9 +2446,15 @@ function evaluate(M, p, ctx, detail) {
     if (a < 0 || b < 0) continue;
     const k = key(a, b);
     if (M.tog[k]) continue;
-    if (C.rules.newNb && ctx.lastPairs && ctx.lastPairs.has(k)) {
+    // drenge og piger blandet: sidekammerater af samme køn koster (blød regel)
+    if (M.gender[a] && M.gender[a] === M.gender[b]) soft += 260;
+    if (C.rules.newNb && ctx.blocked && ctx.blocked.has(k)) {
       hard++;
-      if (msgs) msgs.push(`${nm(a)} og ${nm(b)} sad også ved siden af hinanden ugen før`);
+      const ago = ctx.blocked.get(k);
+      if (msgs)
+        msgs.push(
+          `${nm(a)} og ${nm(b)} sad også ved siden af hinanden ${ago === 1 ? "ugen før" : "for " + ago + " uger siden"}`,
+        );
     }
     if (C.rules.spread) {
       const h = ctx.hist[k] || 0;
@@ -1752,6 +2529,12 @@ function ctxFrom(prevWeeks) {
     }
   }
   ctx.recent = sets.slice(-4, -1);
+  // makkere fra de sidste X uger må ikke sidde ved siden af hinanden igen (0 = hele perioden)
+  const W = +C.rules.nbWeeks || 0;
+  ctx.blocked = new Map();
+  const from = W > 0 ? Math.max(0, sets.length - W) : 0;
+  for (let i = sets.length - 1; i >= from; i--)
+    sets[i].forEach((k) => ctx.blocked.has(k) || ctx.blocked.set(k, sets.length - i));
   if (prevWeeks.length) {
     const last = prevWeeks[prevWeeks.length - 1];
     const M = weekModel(last);
@@ -1937,6 +2720,32 @@ function weekViolations(i) {
     M = weekModel(wk);
   return evaluate(M, planToArr(M, wk), ctxFrom(P.slice(0, i)), true).msgs;
 }
+// Hvilke elever nævnes i beskederne om brudte regler? (længste navne først, så "Anna" ikke tager "Anna B")
+function badNamesFrom(msgs) {
+  const names = C.students.slice().sort((a, b) => b.length - a.length);
+  const bad = new Set();
+  msgs.forEach((m) => {
+    let t = " " + m + " ";
+    names.forEach((n) => {
+      const re = new RegExp(
+        "(^|[^\\p{L}])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])",
+        "u",
+      );
+      if (re.test(t)) {
+        bad.add(n);
+        t = t.replace(re, "$1#");
+      }
+    });
+  });
+  return bad;
+}
+function markBad(text, bad) {
+  let t = esc(text);
+  [...bad]
+    .sort((a, b) => b.length - a.length)
+    .forEach((n) => (t = t.split(esc(n)).join(`<b class="badname">${esc(n)}</b>`)));
+  return t;
+}
 function renderView() {
   const has = planWeeks().length > 0;
   $("noPlan").style.display = has ? "none" : "block";
@@ -1951,37 +2760,33 @@ function renderView() {
   $("weekCheck").innerHTML = "";
   if (!has) return;
   const wk = curWeekObj();
+  let bad = new Set();
   if (viewMode !== "stats") {
     const v = weekViolations(curIdx());
+    bad = badNamesFrom(v);
     const changed = layoutSig(wk.layout) !== layoutSig(C.layout);
     $("weekCheck").innerHTML =
       (v.length
-        ? `<div class="warnbox"><b>Regler der ikke er overholdt i denne uge:</b><br>${v.map(esc).join("<br>")}</div>`
+        ? `<div class="warnbox"><b>Regler der ikke er overholdt i denne uge:</b> <span class="small">(eleverne er markeret med rødt)</span><br>${v.map((x) => markBad(x, bad)).join("<br>")}</div>`
         : `<div class="okbox small">Alle regler er overholdt i denne uge.</div>`) +
       (changed && curIdx() === planWeeks().length - 1
         ? `<div class="infobox small">Bordopstillingen er ændret siden planen blev lavet. Brug <b>Lav planen om fra en bestemt uge</b> under Uger og plan for at bruge den nye opstilling.</div>`
         : "");
   }
-  if (viewMode === "2d") $("v2d").innerHTML = svg2d(wk, { interactive: true });
-  if (viewMode === "list") $("vList").innerHTML = listHtml(wk);
+  if (viewMode === "2d") $("v2d").innerHTML = svg2d(wk, { interactive: true, bad });
+  if (viewMode === "list") $("vList").innerHTML = listHtml(wk, bad);
   if (viewMode === "3d") show3d(wk);
   if (viewMode === "groups") renderGroups(wk);
   if (viewMode === "stats") renderStats();
 }
 
 // ---------- 2D ----------
-const GROUP_COLORS = [
-  "#ead9c2",
-  "#d7e3d2",
-  "#d6e0ea",
-  "#e8d8de",
-  "#dfd9ea",
-  "#ece5c6",
-  "#d3e5e1",
-  "#ead4cd",
-  "#e0e4cb",
-  "#ddd8cf",
-];
+const GROUP_COLORS = THEME.groups;
+// Lille mærke med gruppens nummer i gruppens farve – står der, hvor pladsens nummer plejer at stå
+function groupPill(x, y, g, opt) {
+  const f1 = (v) => (+v).toFixed(1);
+  return `<g class="gpill" data-g="${g}"><rect x="${f1(x - 12)}" y="${f1(y - 8)}" width="24" height="16" rx="8" fill="${opt.groupColor(g)}" stroke="#2d2f3a" stroke-opacity=".35"/><text x="${f1(x)}" y="${f1(y + 4)}" text-anchor="middle" font-size="11" font-weight="800" fill="#1f2330">${g + 1}</text></g>`;
+}
 function svg2d(wk, opt) {
   opt = opt || {};
   const L = wk.layout || C.layout,
@@ -1994,38 +2799,53 @@ function svg2d(wk, opt) {
     Y = (y) => M + y * S;
   const f1 = (v) => Math.round(v * 10) / 10;
   let s = `<svg viewBox="0 0 ${f1(W)} ${f1(H)}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,system-ui,sans-serif"${opt.edit ? ' style="touch-action:none"' : ""}>`;
-  s += `<rect x="6" y="6" width="${f1(W - 12)}" height="${f1(H - 12)}" rx="14" fill="#fbfaf8" stroke="#dcd6cb" stroke-width="2"/>`;
+  s += `<rect x="6" y="6" width="${f1(W - 12)}" height="${f1(H - 12)}" rx="14" fill="${THEME.room}" stroke="${THEME.roomLine}" stroke-width="2"/>`;
   const bl = Math.min(320, (L.board === "left" || L.board === "right" ? H : W) * 0.5);
   if (L.board === "top")
-    s += `<rect x="${W / 2 - bl / 2}" y="18" width="${bl}" height="22" rx="5" fill="#4a5a4f"/><text x="${W / 2}" y="34" text-anchor="middle" font-size="13" fill="#fff" font-weight="700">TAVLE</text>`;
+    s += `<rect x="${W / 2 - bl / 2}" y="18" width="${bl}" height="22" rx="5" fill="${THEME.board}"/><text x="${W / 2}" y="34" text-anchor="middle" font-size="13" fill="${THEME.boardText}" font-weight="700">TAVLE</text>`;
   if (L.board === "bottom")
-    s += `<rect x="${W / 2 - bl / 2}" y="${H - 40}" width="${bl}" height="22" rx="5" fill="#4a5a4f"/><text x="${W / 2}" y="${H - 24}" text-anchor="middle" font-size="13" fill="#fff" font-weight="700">TAVLE</text>`;
+    s += `<rect x="${W / 2 - bl / 2}" y="${H - 40}" width="${bl}" height="22" rx="5" fill="${THEME.board}"/><text x="${W / 2}" y="${H - 24}" text-anchor="middle" font-size="13" fill="${THEME.boardText}" font-weight="700">TAVLE</text>`;
   if (L.board === "left")
-    s += `<rect x="18" y="${H / 2 - bl / 2}" width="22" height="${bl}" rx="5" fill="#4a5a4f"/><text x="33" y="${H / 2}" text-anchor="middle" font-size="13" fill="#fff" font-weight="700" transform="rotate(-90 33 ${H / 2})">TAVLE</text>`;
+    s += `<rect x="18" y="${H / 2 - bl / 2}" width="22" height="${bl}" rx="5" fill="${THEME.board}"/><text x="33" y="${H / 2}" text-anchor="middle" font-size="13" fill="${THEME.boardText}" font-weight="700" transform="rotate(-90 33 ${H / 2})">TAVLE</text>`;
   if (L.board === "right")
-    s += `<rect x="${W - 40}" y="${H / 2 - bl / 2}" width="22" height="${bl}" rx="5" fill="#4a5a4f"/><text x="${W - 25}" y="${H / 2}" text-anchor="middle" font-size="13" fill="#fff" font-weight="700" transform="rotate(90 ${W - 25} ${H / 2})">TAVLE</text>`;
+    s += `<rect x="${W - 40}" y="${H / 2 - bl / 2}" width="22" height="${bl}" rx="5" fill="${THEME.board}"/><text x="${W - 25}" y="${H / 2}" text-anchor="middle" font-size="13" fill="${THEME.boardText}" font-weight="700" transform="rotate(90 ${W - 25} ${H / 2})">TAVLE</text>`;
   const wn = L.windows;
   if (wn === "left" || wn === "right") {
     const wx = wn === "left" ? 6 : W - 14;
     for (let y = 0; y < G.H - 0.3; y += 1.3)
-      s += `<rect x="${wx}" y="${f1(Y(y))}" width="8" height="78" fill="#bfd0dc"/>`;
+      s += `<rect x="${wx}" y="${f1(Y(y))}" width="8" height="78" fill="${THEME.window}"/>`;
   }
   if (wn === "top" || wn === "bottom") {
     const wy = wn === "top" ? 6 : H - 14;
     for (let x = 0; x < G.W - 0.5; x += 1.4)
-      s += `<rect x="${f1(X(x))}" y="${wy}" width="100" height="8" fill="#bfd0dc"/>`;
+      s += `<rect x="${f1(X(x))}" y="${wy}" width="100" height="8" fill="${THEME.window}"/>`;
   }
   G.objs.forEach((o, oi) => {
     const sel = opt.edit && oi === selO;
     const a = opt.edit ? ` data-o="${oi}" style="cursor:move"` : "";
-    const st = sel ? ` stroke="#5b7083" stroke-width="3"` : "";
-    if (o.type === "D")
-      s += `<g${a}><rect x="${f1(X(o.x) - 30)}" y="${f1(Y(o.y) - 38)}" width="60" height="76" rx="4" fill="#b39279"${st}/><text x="${f1(X(o.x))}" y="${f1(Y(o.y) + 4)}" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">DØR</text></g>`;
-    else
-      s += `<g${a}><rect x="${f1(X(o.x) - 55)}" y="${f1(Y(o.y) - 30)}" width="110" height="60" rx="5" fill="#8d97a0"${st}/><text x="${f1(X(o.x))}" y="${f1(Y(o.y) + 4)}" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">LÆRER</text></g>`;
+    const f = FURN[o.type] || FURN.X,
+      sz = furnSize(o);
+    const w = sz.w * S,
+      d = Math.max(sz.d * S, o.type === "M" ? 14 : 0);
+    const rot = o.rot || 0,
+      upright = rot % 180 === 0;
+    s += `<g transform="translate(${f1(X(o.x))},${f1(Y(o.y))}) rotate(${rot})"${a}>`;
+    s += `<rect x="${f1(-w / 2)}" y="${f1(-d / 2)}" width="${f1(w)}" height="${f1(d)}" rx="${o.type === "P" ? f1(Math.min(w, d) / 2) : 4}" fill="${f.color}"${sel ? ` stroke="${THEME.pickLine}" stroke-width="3"` : ""}/>`;
+    const fs = Math.min(12, d > 20 ? 12 : 9);
+    if (f.label && (w > 34 || !upright)) {
+      if (d >= 16)
+        s += `<text x="0" y="${f1(fs / 2 - 1)}" text-anchor="middle" font-size="${fs}" fill="#fff" font-weight="700"${upright ? "" : ` transform="rotate(${-rot})"`}>${f.label}</text>`;
+      else
+        s += `<text x="0" y="${f1(-d / 2 - 4)}" text-anchor="middle" font-size="10" fill="${THEME.furnLabel}" font-weight="700">${f.label}</text>`;
+    }
+    s += `</g>`;
   });
   G.placed.forEach((t, ti) => {
-    const fill = opt.groupOf ? GROUP_COLORS[opt.groupOf[ti] % GROUP_COLORS.length] : "#e4d5b7";
+    const fill = opt.deskFill
+      ? opt.deskFill
+      : opt.groupOf
+        ? GROUP_COLORS[opt.groupOf[ti] % GROUP_COLORS.length]
+        : deskColor(G, t);
     const sel = opt.edit && ti === selT;
     const lw = t.len * S,
       dw = t.depth * S,
@@ -2033,19 +2853,30 @@ function svg2d(wk, opt) {
     s += `<g transform="translate(${f1(X(t.cx))},${f1(Y(t.cy))}) rotate(${t.rot})"${opt.edit ? ` data-t="${ti}" style="cursor:move"` : ""}>`;
     for (let k = 0; k < t.n; k++) {
       const lx = (k - (t.n - 1) / 2) * pitch;
-      s += `<rect x="${f1(lx - 15)}" y="${f1(dw / 2 + 7)}" width="30" height="24" rx="9" fill="#5c5a55"/>`;
+      s += `<rect x="${f1(lx - 15)}" y="${f1(dw / 2 + 7)}" width="30" height="24" rx="9" fill="${THEME.chair}"/>`;
     }
-    s += `<rect x="${f1(-lw / 2)}" y="${f1(-dw / 2)}" width="${f1(lw)}" height="${f1(dw)}" rx="5" fill="${fill}" stroke="${sel ? "#5b7083" : "#c4ae86"}" stroke-width="${sel ? 3 : 1.5}"/>`;
+    s += `<rect x="${f1(-lw / 2)}" y="${f1(-dw / 2)}" width="${f1(lw)}" height="${f1(dw)}" rx="5" fill="${fill}" stroke="${sel ? THEME.pickLine : THEME.deskLine}" stroke-width="${sel ? 3 : 1.5}"/>`;
     for (let k = 0; k < t.n; k++) {
       const lx = (k - (t.n - 1) / 2) * pitch,
         si = t.seats[k],
         name = wk.seats ? wk.seats[si + 1] || "" : "";
       if (k > 0)
-        s += `<line x1="${f1(lx - pitch / 2)}" y1="${f1(-dw / 2 + 8)}" x2="${f1(lx - pitch / 2)}" y2="${f1(dw / 2 - 8)}" stroke="#cdbb98" stroke-dasharray="3 3"/>`;
-      const hit = !opt.big && !opt.edit && search && name.toLowerCase().includes(search),
+        s += `<line x1="${f1(lx - pitch / 2)}" y1="${f1(-dw / 2 + 8)}" x2="${f1(lx - pitch / 2)}" y2="${f1(dw / 2 - 8)}" stroke="${THEME.deskDash}" stroke-dasharray="3 3"/>`;
+      const sf = opt.seatFill && opt.seatFill(si);
+      if (sf)
+        s += `<rect x="${f1(lx - pitch / 2 + 3)}" y="${f1(-dw / 2 + 3)}" width="${f1(pitch - 6)}" height="${f1(dw - 6)}" rx="4" fill="${sf}"/>`;
+      // gruppevisning: farven vises kun, når man peger på gruppen (ellers bliver det for uroligt)
+      const sg = opt.seatGroup ? opt.seatGroup(si) : null;
+      if (sg != null)
+        s += `<rect class="gfill" data-g="${sg}" x="${f1(lx - pitch / 2 + 3)}" y="${f1(-dw / 2 + 3)}" width="${f1(pitch - 6)}" height="${f1(dw - 6)}" rx="4" fill="${opt.groupColor(sg)}" opacity="0"/>`;
+      const hit =
+          !opt.big && !opt.edit && !opt.seatFill && search && name.toLowerCase().includes(search),
         sl = opt.interactive && selSeat === si;
       if (hit || sl)
-        s += `<rect x="${f1(lx - pitch / 2 + 3)}" y="${f1(-dw / 2 + 3)}" width="${f1(pitch - 6)}" height="${f1(dw - 6)}" rx="4" fill="${sl ? "#dde6ee" : "#f1ddd4"}" stroke="${sl ? "#5b7083" : "#b0654f"}" stroke-width="3"/>`;
+        s += `<rect x="${f1(lx - pitch / 2 + 3)}" y="${f1(-dw / 2 + 3)}" width="${f1(pitch - 6)}" height="${f1(dw - 6)}" rx="4" fill="${sl ? THEME.pick : THEME.hit}" stroke="${sl ? THEME.pickLine : THEME.hitLine}" stroke-width="3"/>`;
+      // eleven her bryder en regel: rød stiplet ramme
+      else if (opt.bad && name && opt.bad.has(name))
+        s += `<rect x="${f1(lx - pitch / 2 + 3)}" y="${f1(-dw / 2 + 3)}" width="${f1(pitch - 6)}" height="${f1(dw - 6)}" rx="4" fill="rgba(229,72,77,.16)" stroke="#e5484d" stroke-width="3" stroke-dasharray="7 4"><title>${esc(name)} er med i en regel, der ikke er overholdt</title></rect>`;
     }
     s += `</g>`;
   });
@@ -2057,21 +2888,48 @@ function svg2d(wk, opt) {
     const upright = t.rot % 180 === 0 && t.depth >= 0.5;
     const dn = ` data-n="${esc(name.toLowerCase())}"`;
     if (upright) {
-      s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - 9)}" text-anchor="middle" font-size="12" fill="#7c6845" font-weight="700">${i + 1}</text>`;
+      const pg = opt.seatGroup ? opt.seatGroup(i) : null;
+      if (pg != null) s += groupPill(X(p.dx), Y(p.dy) - 13, pg, opt);
+      else
+        s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - 9)}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700">${i + 1}</text>`;
       if (name)
-        s += `<text${dn} x="${f1(X(p.dx))}" y="${f1(Y(p.dy) + 13)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#2f2e2b">${esc(name)}</text>`;
+        s += `<text${dn} x="${f1(X(p.dx))}" y="${f1(Y(p.dy) + 13)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${THEME.name}">${esc(name)}</text>`;
     } else {
       const mx = (p.dx * 2 + p.px) / 3,
         my = (p.dy * 2 + p.py) / 3;
-      s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - (name ? 10 : -4))}" text-anchor="middle" font-size="12" fill="#7c6845" font-weight="700" stroke="${opt.groupOf ? "none" : "#e4d5b7"}" stroke-width="3" paint-order="stroke">${i + 1}</text>`;
+      const pg = opt.seatGroup ? opt.seatGroup(i) : null;
+      if (pg != null) s += groupPill(X(p.dx), Y(p.dy) - (name ? 14 : 0), pg, opt);
+      else
+        s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - (name ? 10 : -4))}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700" stroke="${opt.groupOf ? "none" : deskColor(G, t)}" stroke-width="3" paint-order="stroke">${i + 1}</text>`;
       if (name)
-        s += `<text${dn} x="${f1(X(mx))}" y="${f1(Y(my) + 12)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#2f2e2b" stroke="#fbfaf8" stroke-width="4" paint-order="stroke">${esc(name)}</text>`;
+        s += `<text${dn} x="${f1(X(mx))}" y="${f1(Y(my) + 12)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${THEME.name}" stroke="${THEME.halo}" stroke-width="4" paint-order="stroke">${esc(name)}</text>`;
     }
     if (opt.interactive) {
       const mx = (p.dx + p.px) / 2,
         my = (p.dy + p.py) / 2;
       s += `<rect class="hit" data-s="${i}" x="${f1(X(mx) - 33)}" y="${f1(Y(my) - 45)}" width="66" height="90" fill="transparent" style="cursor:pointer"/>`;
     }
+  }
+  if (opt.path && opt.path.length) {
+    // Elevens rejse: linjer mellem pladserne i ugernes rækkefølge. Ældre ture er svagere.
+    const seen = {},
+      n = opt.path.length;
+    const pts = opt.path.map((i) => {
+      const p = G.pos[i];
+      const k = (seen[i] = (seen[i] || 0) + 1) - 1;
+      return [X(p.dx) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 22, Y(p.dy) + 2];
+    });
+    for (let k = 1; k < n; k++) {
+      const a = pts[k - 1],
+        b = pts[k],
+        last = k === n - 1;
+      s += `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${THEME.pickLine}" stroke-width="${last ? 4 : 2.5}" stroke-linecap="round"${last ? "" : ' stroke-dasharray="6 6"'} opacity="${f1(0.12 + 0.75 * (k / (n - 1)) ** 2)}"/>`;
+    }
+    pts.forEach((q, k) => {
+      const last = k === n - 1,
+        op = f1(0.35 + 0.65 * (n > 1 ? k / (n - 1) : 1));
+      s += `<g opacity="${last ? 1 : op}"><circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="${last ? 15 : 11}" fill="${last ? THEME.pickLine : "#fff"}" stroke="${THEME.pickLine}" stroke-width="2.5"/><text x="${f1(q[0])}" y="${f1(q[1] + 4)}" text-anchor="middle" font-size="${last ? 12 : 11}" font-weight="800" fill="${last ? "#fff" : THEME.pickLine}">${opt.pathLabels ? opt.pathLabels[k] : k + 1}</text></g>`;
+    });
   }
   return s + `</svg>`;
 }
@@ -2097,7 +2955,9 @@ $("v2d").addEventListener("click", (e) => {
   }
   renderView();
 });
-function listHtml(wk) {
+function listHtml(wk, bad) {
+  bad = bad || new Set();
+  const td = (n) => (bad.has(n) ? `<span class="badname">⚠ ${esc(n)}</span>` : esc(n));
   const rows = Object.entries(wk.seats)
     .map(([no, n]) => [n, +no])
     .sort((a, b) => a[0].localeCompare(b[0], "da"));
@@ -2106,13 +2966,89 @@ function listHtml(wk) {
   for (let i = 0; i < half; i++) {
     const a = rows[i],
       b = rows[i + half];
-    h += `<tr><td>${esc(a[0])}</td><td>${a[1]}</td><td>${b ? esc(b[0]) : ""}</td><td>${b ? b[1] : ""}</td></tr>`;
+    h += `<tr><td>${td(a[0])}</td><td>${a[1]}</td><td>${b ? td(b[0]) : ""}</td><td>${b ? b[1] : ""}</td></tr>`;
   }
   return h + `</table>`;
 }
 
 // ---------- groups ----------
 let groupSize = 4;
+// Inde i Klassehjælper kommer grupperne fra fanen Grupper (null = brug bordgrupperne)
+let extGroups = null;
+function renderExtGroups(wk) {
+  const E = extGroups;
+  const editBtn = `<button class="b fun" id="btnEditGroups">👥 ${E.sets ? "Ret grupperne" : "Gå til Grupper"}</button>`;
+  if (!E.sets || !E.sets.length) {
+    $("vGroups").innerHTML =
+      `<div class="hint" style="padding:30px;text-align:center"><b>Der er ingen grupper endnu.</b><br>Lav grupperne under fanen <b>Grupper</b>, så kan du se her, hvor gruppernes elever sidder.<br><br>${editBtn}</div>`;
+  } else {
+    const gOf = {};
+    E.sets.forEach((g, gi) => g.forEach((n) => (gOf[n] = gi)));
+    const col = (gi) => GROUP_COLORS[gi % GROUP_COLORS.length];
+    const seatOfName = {};
+    Object.entries(wk.seats || {}).forEach(([no, n]) => (seatOfName[n] = +no));
+    const gName = (gi) => (E.names && E.names[gi]) || "Gruppe " + (gi + 1);
+    let h = `<div class="toolbar"><span class="small" style="font-weight:700">${esc(E.title || "Grupperne fra fanen Grupper")}</span><span class="muted small">Tallet på pladsen er elevens gruppe. Peg på en gruppe for at se dens pladser.</span><span class="sp"></span>${editBtn}<button class="b" id="btnPrintGroups">🖨 Udskriv grupper</button></div>`;
+    const grp = (si) => {
+      const n = wk.seats ? wk.seats[si + 1] : null;
+      return n && n in gOf ? gOf[n] : null;
+    };
+    const gopt = { seatGroup: grp, groupColor: col, deskFill: "#f4f2ee" };
+    h += `<div class="svgw" id="grpSvg">${svg2d(wk, gopt)}</div>`;
+    h +=
+      `<div class="groupcards">` +
+      E.sets
+        .map(
+          (g, gi) =>
+            `<div class="gcardx" data-g="${gi}" style="--gc:${col(gi)}" title="Peg eller klik for at se gruppens pladser"><b><span class="gno">${gi + 1}</span> ${esc(gName(gi))}</b><br>${g
+              .map(
+                (n) =>
+                  esc(n) +
+                  (seatOfName[n]
+                    ? ` <span class="muted small">· plads ${seatOfName[n]}</span>`
+                    : ""),
+              )
+              .join("<br>")}</div>`,
+        )
+        .join("") +
+      `</div>`;
+    $("vGroups").innerHTML = h;
+    $("btnPrintGroups").onclick = () => {
+      const body = `<div class="pg"><h3>${esc(C.className)} – grupper – ${weekLabel(wk.y, wk.w)}</h3>${printSvg(wk, { ...gopt, deskFill: "#ffffff" })}<table>${E.sets
+        .map(
+          (g, gi) => `<tr><td><b>${gi + 1}. ${esc(gName(gi))}</b></td><td>${g.map(esc).join(", ")}</td></tr>`,
+        )
+        .join("")}</table></div>`;
+      printHtml(C.className + " grupper uge " + wk.w, body);
+    };
+  }
+  $("btnEditGroups").onclick = () => window.PP.onEditGroups && window.PP.onEditGroups();
+  // peg på en gruppe: dens pladser får farve, resten bliver neutrale
+  let pinned = null;
+  const hl = (g) => {
+    const svg = $("grpSvg");
+    if (!svg) return;
+    svg.classList.toggle("hl", g != null);
+    svg.querySelectorAll(".gfill").forEach((r) => r.setAttribute("opacity", g != null && +r.dataset.g === g ? ".75" : "0"));
+    svg.querySelectorAll(".gpill").forEach((p) => p.classList.toggle("dim", g != null && +p.dataset.g !== g));
+    document.querySelectorAll("#vGroups .gcardx").forEach((c) => c.classList.toggle("on", +c.dataset.g === g));
+  };
+  document.querySelectorAll("#vGroups .gcardx").forEach((c) => {
+    c.onmouseenter = () => hl(+c.dataset.g);
+    c.onmouseleave = () => hl(pinned);
+    c.onclick = () => {
+      pinned = pinned === +c.dataset.g ? null : +c.dataset.g;
+      hl(pinned);
+    };
+  });
+  const svg = $("grpSvg");
+  if (svg)
+    svg.onmouseover = (e) => {
+      const p = e.target.closest(".gpill");
+      if (p) hl(+p.dataset.g);
+    };
+  if (svg) svg.onmouseleave = () => hl(pinned);
+}
 function makeGroups(L, size) {
   const G = geometry(L);
   const tc = G.placed.map((t) => ({ x: t.cx, y: t.cy, n: t.n }));
@@ -2149,9 +3085,10 @@ function makeGroups(L, size) {
   return { groups: groups.map((g) => g.flatMap((t) => G.tables[t])), groupOfTable };
 }
 function renderGroups(wk) {
+  if (extGroups) return renderExtGroups(wk);
   const L = wk.layout || C.layout;
   const { groups, groupOfTable } = makeGroups(L, groupSize);
-  let h = `<div class="toolbar"><span class="small" style="font-weight:600">Gruppestørrelse</span><select id="gSize">${[2, 3, 4, 5, 6, 8].map((n) => `<option${n === groupSize ? " selected" : ""}>${n}</option>`).join("")}</select><span class="muted small">Grupperne laves af borde, der står tæt sammen.</span><span class="sp"></span><button class="b" id="btnPrintGroups">Print grupper</button></div>`;
+  let h = `<div class="toolbar"><span class="small" style="font-weight:600">Gruppestørrelse</span><select id="gSize">${[2, 3, 4, 5, 6, 8].map((n) => `<option${n === groupSize ? " selected" : ""}>${n}</option>`).join("")}</select><span class="muted small">Grupperne laves af borde, der står tæt sammen.</span><span class="sp"></span><button class="b" id="btnPrintGroups">🖨 Udskriv grupper</button></div>`;
   h += `<div class="svgw">${svg2d(wk, { groupOf: groupOfTable })}</div>`;
   h +=
     `<div class="groupcards">` +
@@ -2169,7 +3106,7 @@ function renderGroups(wk) {
     renderGroups(wk);
   };
   $("btnPrintGroups").onclick = () => {
-    const body = `<div class="pg"><h3>${esc(C.className)} – grupper – ${weekLabel(wk.y, wk.w)}</h3>${svg2d(wk, { groupOf: groupOfTable })}<table>${groups
+    const body = `<div class="pg"><h3>${esc(C.className)} – grupper – ${weekLabel(wk.y, wk.w)}</h3>${printSvg(wk, { groupOf: groupOfTable })}<table>${groups
       .map((g, i) => {
         const ns = g.map((s) => wk.seats[s + 1]).filter(Boolean);
         return ns.length
@@ -2182,7 +3119,250 @@ function renderGroups(wk) {
 }
 
 // ---------- stats ----------
+let statTab = "over",
+  statWho = null,
+  netSel = null;
+const STAT_TABS = [
+  ["over", "📊 Oversigt"],
+  ["trip", "🧭 Elevens rejse"],
+  ["heat", "🔥 Varmekort"],
+  ["net", "🕸 Venskabsnet"],
+];
+$("vStats").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-st]");
+  if (t) {
+    statTab = t.dataset.st;
+    return renderStats();
+  }
+  const w = e.target.closest("[data-who]");
+  if (w) {
+    e.preventDefault();
+    statWho = w.dataset.who;
+    tripUpto = null;
+    return renderStats();
+  }
+  const n = e.target.closest("[data-node]");
+  if (n) {
+    netSel = netSel === n.dataset.node ? null : n.dataset.node;
+    return renderStats();
+  }
+});
+$("vStats").addEventListener("change", (e) => {
+  if (e.target.id === "statWhoSel") {
+    statWho = e.target.value;
+    tripUpto = null;
+    renderStats();
+  }
+});
+// Fælles optælling for hele planen: hvem har siddet ved siden af hvem, og hvem sad hvor.
+function statData() {
+  const P = planWeeks(),
+    names = C.students,
+    N = names.length,
+    idx = {};
+  names.forEach((n, i) => (idx[n] = i));
+  const cnt = Array.from({ length: N }, () => new Array(N).fill(0));
+  const trips = names.map(() => []);
+  const seatHist = {};
+  for (const wk of P) {
+    const M = weekModel(wk),
+      p = planToArr(M, wk);
+    const nb = {};
+    for (const [i, j] of M.nbPairs) {
+      const a = p[i],
+        b = p[j];
+      if (a >= 0 && b >= 0) {
+        cnt[a][b]++;
+        cnt[b][a]++;
+        (nb[a] = nb[a] || []).push(b);
+        (nb[b] = nb[b] || []).push(a);
+      }
+    }
+    for (let s = 0; s < p.length; s++) {
+      if (p[s] < 0) continue;
+      const a = idx[M.names[p[s]]];
+      if (a === undefined) continue;
+      trips[a].push({ wk, seat: s, nb: (nb[p[s]] || []).map((b) => M.names[b]) });
+      (seatHist[s] = seatHist[s] || []).push(names[a]);
+    }
+  }
+  return { P, names, N, idx, cnt, trips, seatHist };
+}
 function renderStats() {
+  const tabs = `<div class="seg statTabs" style="margin-bottom:14px">${STAT_TABS.map(([k, l]) => `<button data-st="${k}"${statTab === k ? ' class="on"' : ""}>${l}</button>`).join("")}</div>`;
+  if (!C.students.length || !planWeeks().length) {
+    $("vStats").innerHTML = tabs + `<p class="help">Lav en plan først.</p>`;
+    return;
+  }
+  const D = statData();
+  const body =
+    statTab === "trip"
+      ? statTrip(D)
+      : statTab === "heat"
+        ? statHeat(D)
+        : statTab === "net"
+          ? statNet(D)
+          : null;
+  if (body === null) return renderStatsOverview(tabs);
+  $("vStats").innerHTML = tabs + body;
+}
+// Elevens rejse: alle pladser eleven har haft, nummereret i ugernes rækkefølge.
+let tripUpto = null;
+function statTrip(D) {
+  if (!statWho || D.idx[statWho] === undefined) statWho = D.names[0];
+  const a = D.idx[statWho],
+    all = D.trips[a];
+  const upto = tripUpto === null || tripUpto > all.length ? all.length : Math.max(1, tripUpto);
+  const T = all.slice(0, upto),
+    cur = T[T.length - 1];
+  const n = geometry(C.layout).n;
+  const visited = new Set(T.map((t) => t.seat));
+  const opts = D.names
+    .slice()
+    .sort((x, y) => x.localeCompare(y, "da"))
+    .map((nm) => `<option${nm === statWho ? " selected" : ""}>${esc(nm)}</option>`)
+    .join("");
+  const mates = new Set();
+  all.forEach((t) => t.nb.forEach((nm) => mates.add(nm)));
+  let h = `<div class="row" style="margin-bottom:10px"><label class="small strong">Elev <select id="statWhoSel">${opts}</select></label>
+    <span class="chip">🪑 ${new Set(all.map((t) => t.seat)).size} forskellige pladser</span><span class="chip">🤝 ${mates.size} forskellige sidekammerater</span><span class="chip">📅 ${all.length} uger</span></div>`;
+  h += `<div class="tripBar"><button class="icon-btn" id="tripPrev" title="Uge før">◀</button><input type="range" id="tripRange" min="1" max="${all.length}" value="${upto}"><button class="icon-btn" id="tripNext" title="Uge efter">▶</button>
+    <span class="tripNow">${cur ? `<b>Uge ${cur.wk.w}</b> · plads ${cur.seat + 1}${cur.nb.length ? " · ved " + cur.nb.map(esc).join(" og ") : ""}` : ""}</span>
+    <button class="b ghost" id="tripPlay">▶ Afspil</button></div>`;
+  h += `<p class="help">Træk i skyderen for at følge rejsen uge for uge. Cirklerne viser ugenumrene; den fyldte er den valgte uge.</p>`;
+  h += `<div class="statSvg">${svg2d(
+    { layout: C.layout, seats: {} },
+    {
+      deskFill: THEME.statDim || "#eeebf3",
+      seatFill: (si) => (visited.has(si) ? THEME.pick : null),
+      path: T.map((t) => t.seat).filter((s) => s < n),
+      pathLabels: T.filter((t) => t.seat < n).map((t) => t.wk.w),
+    },
+  )}</div>`;
+  h += `<details class="tripList"><summary class="small strong">Se alle uger som liste</summary><table class="list" style="margin-top:8px"><tr><th>Uge</th><th>Plads</th><th>Sad ved siden af</th></tr>${all
+    .map(
+      (t) =>
+        `<tr><td>${t.wk.w}</td><td>${t.seat + 1}</td><td>${t.nb.map((nm) => `<a href="#" data-who="${esc(nm)}">${esc(nm)}</a>`).join(", ") || "–"}</td></tr>`,
+    )
+    .join("")}</table></details>`;
+  return h;
+}
+let tripTimer = null;
+function tripSet(v) {
+  tripUpto = v;
+  renderStats();
+}
+$("vStats").addEventListener("input", (e) => {
+  if (e.target.id === "tripRange") tripSet(+e.target.value);
+});
+$("vStats").addEventListener("click", (e) => {
+  const id = e.target.id;
+  if (id !== "tripPrev" && id !== "tripNext" && id !== "tripPlay") return;
+  const max = +$("tripRange").max,
+    v = +$("tripRange").value;
+  if (id === "tripPrev") tripSet(Math.max(1, v - 1));
+  if (id === "tripNext") tripSet(Math.min(max, v + 1));
+  if (id === "tripPlay") {
+    clearInterval(tripTimer);
+    let k = v >= max ? 1 : v;
+    tripSet(k);
+    tripTimer = setInterval(() => {
+      if (statTab !== "trip" || !$("tripRange") || k >= max) return clearInterval(tripTimer);
+      tripSet(++k);
+    }, 700);
+  }
+});
+// Varmekort: hvor mange forskellige elever har haft hver plads.
+function statHeat(D) {
+  const G = geometry(C.layout),
+    weeks = D.P.length;
+  const distinct = [];
+  for (let s = 0; s < G.n; s++) distinct[s] = new Set(D.seatHist[s] || []).size;
+  const used = distinct.filter((v) => v > 0);
+  const max = Math.max(1, ...used),
+    min = used.length ? Math.min(...used) : 0;
+  const avg = used.length ? used.reduce((x, y) => x + y, 0) / used.length : 0;
+  const HEAT = THEME.heat || ["#ff8a8a", "#ffc46b", "#ffe66d", "#b6ec7c", "#5fd49a"];
+  const col = (v) => {
+    if (!v) return null;
+    const r = max === min ? 1 : (v - min) / (max - min);
+    return HEAT[Math.round(r * (HEAT.length - 1))];
+  };
+  const seats = {};
+  for (let s = 0; s < G.n; s++) if (distinct[s]) seats[s + 1] = distinct[s] + " elever";
+  let h = `<div class="row" style="margin-bottom:10px"><span class="chip">📅 ${weeks} uger</span><span class="chip">⌀ ${avg.toFixed(1).replace(".", ",")} forskellige elever pr. plads</span><span class="chip">↕ fra ${min} til ${max}</span></div>`;
+  h += `<p class="help">Hver plads viser, hvor mange <b>forskellige</b> elever der har siddet der i løbet af planen. Grøn betyder, at pladsen er gået på omgang hos mange; rød, at den er gået til færre. Jo mere ens farverne er, jo mere retfærdigt er pladserne fordelt.</p>`;
+  h += `<div class="statSvg">${svg2d({ layout: C.layout, seats }, { deskFill: THEME.statDim || "#eeebf3", seatFill: (si) => col(distinct[si]) })}</div>`;
+  h += `<div class="row small muted" style="margin-top:8px">Færre <span style="display:inline-flex;gap:2px">${HEAT.map((c) => `<i style="width:26px;height:12px;border-radius:3px;background:${c};display:inline-block"></i>`).join("")}</span> Flere</div>`;
+  return h;
+}
+// Venskabsnet: eleverne i en cirkel, med en streg mellem dem der har siddet ved siden af hinanden.
+function statNet(D) {
+  const { names, N, cnt } = D;
+  const order = names.map((n, i) => i).sort((x, y) => names[x].localeCompare(names[y], "da"));
+  const S = 760,
+    c = S / 2,
+    R = S / 2 - 120;
+  const pos = [];
+  order.forEach((a, k) => {
+    const ang = (k / N) * Math.PI * 2 - Math.PI / 2;
+    pos[a] = [c + R * Math.cos(ang), c + R * Math.sin(ang), ang];
+  });
+  const sel = netSel !== null && D.idx[netSel] !== undefined ? D.idx[netSel] : null;
+  const PAL = THEME.groups;
+  const f1 = (v) => Math.round(v * 10) / 10;
+  let maxW = 1;
+  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) maxW = Math.max(maxW, cnt[a][b]);
+  let s = `<svg viewBox="0 0 ${S} ${S}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,system-ui,sans-serif" style="max-width:760px;width:100%;display:block;margin:auto">`;
+  let edges = 0;
+  for (let a = 0; a < N; a++)
+    for (let b = a + 1; b < N; b++) {
+      const w = cnt[a][b];
+      if (!w) continue;
+      edges++;
+      const on = sel === null || sel === a || sel === b;
+      const [x1, y1] = pos[a],
+        [x2, y2] = pos[b];
+      const colr =
+        sel !== null && on ? PAL[(sel === a ? b : a) % PAL.length] : THEME.netLine || "#b9b0d6";
+      // buet streg via midten giver et pænere net
+      s += `<path d="M${f1(x1)},${f1(y1)} Q${f1(((x1 + x2) / 2) * 0.6 + c * 0.4)},${f1(((y1 + y2) / 2) * 0.6 + c * 0.4)} ${f1(x2)},${f1(y2)}" fill="none" stroke="${colr}" stroke-width="${f1(1 + (w / maxW) * (sel !== null && on ? 5 : 3))}" opacity="${sel === null ? 0.35 : on ? 0.95 : 0.06}" stroke-linecap="round"/>`;
+    }
+  order.forEach((a, k) => {
+    const [x, y, ang] = pos[a];
+    const deg = (ang * 180) / Math.PI,
+      flip = Math.cos(ang) < 0;
+    const isSel = sel === a,
+      isNb = sel !== null && cnt[sel][a] > 0;
+    const dim = sel !== null && !isSel && !isNb;
+    const fill = PAL[a % PAL.length];
+    s += `<g data-node="${esc(names[a])}" style="cursor:pointer" opacity="${dim ? 0.35 : 1}">`;
+    s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${isSel ? 13 : 9}" fill="${fill}" stroke="${isSel ? THEME.pickLine : "#fff"}" stroke-width="${isSel ? 3 : 2}"/>`;
+    const tx = x + Math.cos(ang) * 18,
+      ty = y + Math.sin(ang) * 18;
+    s += `<text x="${f1(tx)}" y="${f1(ty)}" font-size="${isSel ? 15 : 13}" font-weight="${isSel || isNb ? 800 : 600}" fill="${THEME.netText || "#3a3550"}" dominant-baseline="middle" text-anchor="${flip ? "end" : "start"}" transform="rotate(${f1(flip ? deg + 180 : deg)} ${f1(tx)} ${f1(ty)})">${esc(names[a])}</text>`;
+    s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="16" fill="transparent"/></g>`;
+  });
+  s += `</svg>`;
+  const total = (N * (N - 1)) / 2;
+  let info;
+  if (sel === null) {
+    info = `<p class="help">${edges} af ${total} mulige par (${Math.round((edges / Math.max(1, total)) * 100)} %) har siddet ved siden af hinanden mindst én gang. Tykke streger betyder flere uger sammen. <b>Klik på en elev</b> for at se elevens forbindelser.</p>`;
+  } else {
+    const met = [],
+      never = [];
+    names.forEach((n, b) => {
+      if (b === sel) return;
+      (cnt[sel][b] ? met : never).push(b);
+    });
+    met.sort((x, y) => cnt[sel][y] - cnt[sel][x]);
+    info = `<div class="row" style="margin-bottom:6px"><b>${esc(names[sel])}</b><span class="chip">🤝 ${met.length} af ${N - 1}</span><button class="b ghost" data-node="${esc(names[sel])}">Vis alle</button></div>
+      <p class="small"><b>Har siddet ved:</b> ${met.map((b) => `${esc(names[b])}${cnt[sel][b] > 1 ? ` <span class="muted">(${cnt[sel][b]})</span>` : ""}`).join(", ") || "–"}</p>
+      <p class="small"><b>Endnu ikke:</b> ${never.map((b) => esc(names[b])).join(", ") || "Alle! 🎉"}</p>`;
+  }
+  return info + `<div class="statSvg net">${s}</div>`;
+}
+function renderStatsOverview(tabs) {
   const P = planWeeks(),
     names = C.students,
     N = names.length,
@@ -2225,8 +3405,7 @@ function renderStats() {
     h += `<tr><td>${esc(n)}</td><td>${distinct[a]}</td><td>${front[a]}</td><td>${back[a]}</td>${C.layout.windows !== "none" ? `<td>${win[a]}</td>` : ""}</tr>`;
   });
   h += `</table></div><h3 style="margin-top:18px">Hvem har siddet ved siden af hvem</h3><p class="help">Tallet viser, hvor mange uger to elever har siddet ved siden af hinanden. Tomme felter: aldrig.</p><div class="matrix"><table><thead><tr><th class="rn"></th>${names.map((n) => `<th><div>${esc(n)}</div></th>`).join("")}</tr></thead><tbody>`;
-  const shade = (v) =>
-    v === 0 ? "" : v === 1 ? "#edf2ec" : v === 2 ? "#d5e2d4" : v === 3 ? "#efe3c4" : "#e9cfc4";
+  const shade = (v) => (v === 0 ? "" : THEME.stats[Math.min(v, 4) - 1]);
   names.forEach((n, a) => {
     h +=
       `<tr><th class="rn">${esc(n)}</th>` +
@@ -2240,7 +3419,7 @@ function renderStats() {
       `</tr>`;
   });
   h += `</tbody></table></div>`;
-  $("vStats").innerHTML = h;
+  $("vStats").innerHTML = tabs + h;
 }
 
 // ---------- smartboard ----------
@@ -2270,9 +3449,215 @@ $("bClose").onclick = closeBoard;
 $("bPrev").onclick = () => stepWeek(-1, true);
 $("bNext").onclick = () => stepWeek(1, true);
 
+// ---------- tilfældig elev, par og grupper ----------
+const rndOut = {}; // klasse-id -> elever der ikke er med i dag (kun i denne session)
+let rndTab = "one",
+  rndPool = [],
+  rndDrawn = [],
+  rndLast = null;
+const rndOutSet = () => (rndOut[C.id] = rndOut[C.id] || new Set());
+const rndPresent = () => C.students.filter((n) => !rndOutSet().has(n));
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function openRnd() {
+  if (!C.students.length) return toast("Skriv elevernes navne under Elever først.", "bad");
+  rndPool = [];
+  rndDrawn = [];
+  $("rnd").style.display = "flex";
+  renderRndWho();
+  setRndTab(rndTab);
+}
+function closeRnd() {
+  $("rnd").style.display = "none";
+}
+$("btnRnd").onclick = openRnd;
+$("bRnd").onclick = openRnd;
+$("rndClose").onclick = closeRnd;
+$("rnd").addEventListener("click", (e) => {
+  if (e.target === $("rnd")) closeRnd();
+});
+function renderRndWho() {
+  const out = rndOutSet();
+  $("rndList").innerHTML = C.students
+    .map(
+      (n) =>
+        `<label><input type="checkbox" value="${esc(n)}"${out.has(n) ? "" : " checked"}> ${esc(n)}</label>`,
+    )
+    .join("");
+  const p = rndPresent().length;
+  $("rndWhoSum").textContent =
+    p === C.students.length ? `Alle ${p} er med` : `${p} af ${C.students.length} er med`;
+  updateGroupInfo();
+}
+$("rndList").addEventListener("change", (e) => {
+  const out = rndOutSet();
+  if (e.target.checked) out.delete(e.target.value);
+  else out.add(e.target.value);
+  rndPool = rndPool.filter((n) => !out.has(n));
+  renderRndWho();
+});
+$("rndAll").onclick = () => {
+  rndOutSet().clear();
+  renderRndWho();
+};
+$("rndNone").onclick = () => {
+  C.students.forEach((n) => rndOutSet().add(n));
+  renderRndWho();
+};
+function setRndTab(t) {
+  rndTab = t;
+  document
+    .querySelectorAll("#rndTabs [data-rt]")
+    .forEach((b) => b.classList.toggle("on", b.dataset.rt === t));
+  document
+    .querySelectorAll("#rnd [data-rp]")
+    .forEach((d) => (d.style.display = d.dataset.rp === t ? "" : "none"));
+  $("rndOpts").style.display = t === "one" ? "none" : "";
+  $("rndOut").innerHTML = "";
+  $("rndCopy").style.display = "none";
+  rndLast = null;
+  updateGroupInfo();
+}
+document
+  .querySelectorAll("#rndTabs [data-rt]")
+  .forEach((b) => (b.onclick = () => setRndTab(b.dataset.rt)));
+// --- tilfældig elev ---
+let spinning = false;
+$("rndPick").onclick = () => {
+  const present = rndPresent();
+  if (!present.length) return toast("Ingen elever er med. Vælg dem under Hvem er med.", "bad");
+  if (spinning) return;
+  const noRep = $("rndNoRepeat").checked;
+  if (noRep) {
+    rndPool = rndPool.filter((n) => present.includes(n));
+    if (!rndPool.length) {
+      rndPool = shuffle(present);
+      if (rndDrawn.length) toast("Alle har været trukket. Der startes forfra.", "info");
+      rndDrawn = [];
+    }
+  }
+  const pick = noRep ? rndPool.pop() : present[Math.floor(Math.random() * present.length)];
+  spinning = true;
+  const el = $("rndName");
+  el.classList.add("spin");
+  let k = 0;
+  const steps = 14;
+  (function tick() {
+    if (k++ < steps) {
+      el.textContent = present[Math.floor(Math.random() * present.length)];
+      setTimeout(tick, 40 + k * 8);
+      return;
+    }
+    el.classList.remove("spin");
+    el.textContent = pick;
+    spinning = false;
+    if (noRep) {
+      rndDrawn.push(pick);
+      $("rndDrawn").textContent = `Trukket: ${rndDrawn.join(", ")} · ${rndPool.length} tilbage`;
+    } else $("rndDrawn").textContent = "";
+  })();
+};
+$("rndNoRepeat").onchange = () => {
+  rndPool = [];
+  rndDrawn = [];
+  $("rndDrawn").textContent = "";
+};
+// --- par og grupper ---
+function groupSizes(n, mode, val) {
+  val = Math.max(1, Math.floor(val) || 1);
+  let g = mode === "count" ? Math.min(val, n) : Math.max(1, Math.round(n / val));
+  if (mode === "size" && val >= 2 && n / g > val + 0.5) g++;
+  g = Math.max(1, Math.min(g, n));
+  const base = Math.floor(n / g),
+    extra = n % g;
+  return Array.from({ length: g }, (_, i) => base + (i < extra ? 1 : 0));
+}
+function updateGroupInfo() {
+  if (rndTab !== "groups") return;
+  const n = rndPresent().length,
+    mode = document.querySelector('input[name="rndMode"]:checked').value;
+  const sizes = groupSizes(n, mode, +$("rndN").value);
+  const cnt = {};
+  sizes.forEach((s) => (cnt[s] = (cnt[s] || 0) + 1));
+  $("rndGroupInfo").textContent =
+    `${n} elever → ${sizes.length} grupper: ` +
+    Object.keys(cnt)
+      .sort((a, b) => b - a)
+      .map((s) => `${cnt[s]} × ${s}`)
+      .join(", ");
+}
+$("rndN").oninput = updateGroupInfo;
+document.querySelectorAll('input[name="rndMode"]').forEach((r) => (r.onchange = updateGroupInfo));
+function makeGroups2(sizes) {
+  const present = rndPresent();
+  const avoid = new Set(C.rules.avoid.map((p) => [p.a, p.b].sort().join("|")));
+  const useRules = $("rndRules").checked && avoid.size;
+  const conflicts = (groups) => {
+    let k = 0;
+    for (const g of groups)
+      for (let i = 0; i < g.length; i++)
+        for (let j = i + 1; j < g.length; j++) if (avoid.has([g[i], g[j]].sort().join("|"))) k++;
+    return k;
+  };
+  let best = null;
+  for (let t = 0; t < (useRules ? 400 : 1); t++) {
+    const s = shuffle(present);
+    let i = 0;
+    const groups = sizes.map((z) => s.slice(i, (i += z)));
+    const c = useRules ? conflicts(groups) : 0;
+    if (!best || c < best.c) best = { groups, c };
+    if (c === 0) break;
+  }
+  return best;
+}
+function showGroups(res, title) {
+  rndLast = { title, groups: res.groups };
+  $("rndOut").innerHTML = res.groups
+    .map(
+      (g, i) =>
+        `<div style="background:${GROUP_COLORS[i % GROUP_COLORS.length]}"><b>${title} ${i + 1}</b>${g.map(esc).join("<br>")}</div>`,
+    )
+    .join("");
+  if (res.c > 0)
+    toast(
+      `${res.c} par, der ikke må være sammen, kunne ikke undgås. Prøv igen, eller lav flere grupper.`,
+      "bad",
+    );
+  $("rndCopy").style.display = "";
+}
+$("rndMakePairs").onclick = () => {
+  const n = rndPresent().length;
+  if (n < 2) return toast("Der skal være mindst to elever med.", "bad");
+  const sizes = Array(Math.floor(n / 2)).fill(2);
+  if (n % 2) sizes[sizes.length - 1] = 3;
+  showGroups(makeGroups2(sizes), "Par");
+};
+$("rndMakeGroups").onclick = () => {
+  const n = rndPresent().length;
+  if (!n) return toast("Ingen elever er med.", "bad");
+  const mode = document.querySelector('input[name="rndMode"]:checked').value;
+  showGroups(makeGroups2(groupSizes(n, mode, +$("rndN").value)), "Gruppe");
+};
+$("rndCopy").onclick = async () => {
+  if (!rndLast) return;
+  const txt = rndLast.groups.map((g, i) => `${rndLast.title} ${i + 1}: ${g.join(", ")}`).join("\n");
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast("Resultatet er kopieret. Sæt det ind, hvor du vil.");
+  } catch (e) {
+    toast("Kunne ikke kopiere her. Markér teksten og kopiér den selv.", "bad");
+  }
+};
+
 // ---------- print, cards, csv ----------
 function weekPage(wk) {
-  return `<div class="pg"><h3>${esc(fullTitle())} – ${weekLabel(wk.y, wk.w)}</h3>${svg2d(wk, {})}<div style="height:10px"></div>${listHtml(wk)}</div>`;
+  return `<div class="pg"><h3>${esc(fullTitle())} – ${weekLabel(wk.y, wk.w)}</h3>${printSvg(wk, {})}<div style="height:10px"></div>${listHtml(wk)}</div>`;
 }
 $("btnPrintWeek").onclick = () => {
   const wk = curWeekObj();
@@ -2320,12 +3705,153 @@ $("btnCsv").onclick = () => {
   saveFile(safeName(C.className) + " pladsplan.csv", "﻿" + csv, "text/csv;charset=utf-8");
 };
 
+// ---------- download som billede og PDF (til fx Drev) ----------
+// En side i A4 liggende: titel, tegningen af lokalet og navnelisten
+function weekSheetSvg(wk) {
+  const W = 1123,
+    H = 794;
+  const ps = search;
+  search = "";
+  let plan = svg2d(wk, {});
+  search = ps;
+  const rows = Object.entries(wk.seats)
+    .map(([no, n]) => [n, +no])
+    .sort((a, b) => a[0].localeCompare(b[0], "da"));
+  const cols = rows.length > 30 ? 2 : 1;
+  const listW = cols * 170;
+  const planW = W - 60 - listW - 30;
+  plan = plan.replace(
+    "<svg ",
+    `<svg x="30" y="96" width="${planW}" height="${H - 140}" preserveAspectRatio="xMidYMin meet" `,
+  );
+  const per = Math.ceil(rows.length / cols);
+  const lh = Math.min(22, (H - 150) / Math.max(per, 1));
+  let list = "";
+  rows.forEach(([n, no], i) => {
+    const c = Math.floor(i / per),
+      r = i % per;
+    const x = W - 30 - listW + c * 170,
+      y = 120 + r * lh;
+    list += `<text x="${x}" y="${y}" font-size="${Math.min(15, lh * 0.72)}" fill="#2f2e2b">${esc(n)}</text><text x="${x + 160}" y="${y}" font-size="${Math.min(15, lh * 0.72)}" text-anchor="end" fill="#8a8578" font-weight="700">${no}</text>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI,system-ui,Arial,sans-serif">
+    <rect width="${W}" height="${H}" fill="#ffffff"/>
+    <text x="30" y="52" font-size="26" font-weight="800" fill="#2f2e2b">${esc(fullTitle())}</text>
+    <text x="30" y="80" font-size="16" fill="#8a8578">${esc(weekLabel(wk.y, wk.w))}</text>
+    <text x="${W - 30 - listW}" y="90" font-size="13" font-weight="800" fill="#8a8578" letter-spacing="1">ELEV · PLADS</text>
+    ${plan}${list}
+    <text x="${W - 30}" y="${H - 18}" font-size="11" text-anchor="end" fill="#b5b0a5">Lavet med Pladsplanlæggeren</text>
+  </svg>`;
+}
+function svgToCanvas(svg, scale) {
+  return new Promise((ok, bad) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = img.width * scale;
+      c.height = img.height * scale;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      ok(c);
+    };
+    img.onerror = bad;
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+}
+const canvasBytes = (c, type, q) =>
+  new Promise((ok) => c.toBlob((b) => b.arrayBuffer().then((a) => ok(new Uint8Array(a))), type, q));
+// En lille PDF-skriver: én JPEG-side pr. uge i A4 liggende
+function makePdf(pages) {
+  const enc = new TextEncoder();
+  const parts = [];
+  let len = 0;
+  const offs = [];
+  const put = (x) => {
+    const b = typeof x === "string" ? enc.encode(x) : x;
+    parts.push(b);
+    len += b.length;
+  };
+  const obj = (n, body) => {
+    offs[n] = len;
+    put(`${n} 0 obj\n`);
+    body();
+    put("\nendobj\n");
+  };
+  put("%PDF-1.4\n%\xE2\xE3\n");
+  const n = pages.length;
+  const kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+  obj(1, () => put("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => put(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+  pages.forEach((p, i) => {
+    const pg = 3 + i * 3;
+    const draw = "q 842 0 0 595 0 0 cm /Im0 Do Q";
+    obj(pg, () =>
+      put(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 ${pg + 2} 0 R >> >> /Contents ${pg + 1} 0 R >>`,
+      ),
+    );
+    obj(pg + 1, () => put(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`));
+    obj(pg + 2, () => {
+      put(
+        `<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>\nstream\n`,
+      );
+      put(p.jpg);
+      put("\nendstream");
+    });
+  });
+  const total = 3 + n * 3;
+  const xref = len;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let i = 1; i < total; i++) x += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+  put(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const out = new Uint8Array(len);
+  let o = 0;
+  parts.forEach((b) => {
+    out.set(b, o);
+    o += b.length;
+  });
+  return out;
+}
+async function downloadPdf(weeks, name) {
+  if (!weeks.length) return;
+  toast("Laver PDF …", "info");
+  const pages = [];
+  for (const wk of weeks) {
+    const c = await svgToCanvas(weekSheetSvg(wk), 2);
+    pages.push({ w: c.width, h: c.height, jpg: await canvasBytes(c, "image/jpeg", 0.92) });
+  }
+  if (await saveFile(safeName(name) + ".pdf", makePdf(pages), "application/pdf"))
+    toast("PDF'en er hentet – læg den i Drev, så kan kollegerne se den.");
+}
+$("btnPdfWeek").onclick = () => {
+  const wk = curWeekObj();
+  if (wk) downloadPdf([wk], `${fullTitle()} pladser uge ${wk.w}`);
+};
+$("btnPdfAll").onclick = () => {
+  const P = planWeeks();
+  if (P.length) downloadPdf(P, `${fullTitle()} pladsplan`);
+};
+$("btnPngWeek").onclick = async () => {
+  const wk = curWeekObj();
+  if (!wk) return;
+  const c = await svgToCanvas(weekSheetSvg(wk), 2);
+  if (
+    await saveFile(
+      safeName(`${fullTitle()} pladser uge ${wk.w}`) + ".png",
+      await canvasBytes(c, "image/png"),
+      "image/png",
+    )
+  )
+    toast("Billedet er hentet.");
+};
 $("btnVikar").onclick = () => {
   const wk = curWeekObj();
   if (!wk) return;
   const notes = (C.notes || "").trim();
   const body = `<div class="pg"><h3>Vikarark – ${esc(fullTitle())} – ${weekLabel(wk.y, wk.w)}</h3>
-    <p style="font-size:10pt;color:#666;margin:0 0 6px">Eleverne sidder som vist. Tavlen er markeret på tegningen.</p>${svg2d(wk, {})}
+    <p style="font-size:10pt;color:#666;margin:0 0 6px">Eleverne sidder som vist. Tavlen er markeret på tegningen.</p>${printSvg(wk, {})}
     ${notes ? `<h3 style="margin-top:12px">Noter fra læreren</h3><p style="white-space:pre-wrap;font-size:11pt;margin:0">${esc(notes)}</p>` : ""}
     <h3 style="margin-top:12px">Fravær og bemærkninger</h3><div style="border-bottom:1px solid #999;height:26px"></div><div style="border-bottom:1px solid #999;height:26px"></div><div style="border-bottom:1px solid #999;height:26px"></div>
     </div><div class="pg"><h3>${esc(fullTitle())} – navneliste</h3>${listHtml(wk)}</div>`;
@@ -2339,7 +3865,7 @@ $("btnStudentView").onclick = () => {
   const data = P.map((w) => ({
     l: weekLabel(w.y, w.w),
     m: mondayOf(w.y, w.w).toISOString().slice(0, 10),
-    s: svg2d(w, {}),
+    s: printSvg(w, {}),
     t: listHtml(w),
   }));
   search = ps;
@@ -2500,6 +4026,7 @@ function namesFromRows(rows) {
     });
   }
   full = full.filter((x) => x[0]);
+  return shortNames(full.map((x) => (x[0] + " " + (x[1] || "")).trim())).names;
   const firsts = full.map((x) => x[0].trim().split(/\s+/)[0]);
   const cnt = {};
   firsts.forEach((f) => (cnt[f.toLowerCase()] = (cnt[f.toLowerCase()] || 0) + 1));
@@ -2561,14 +4088,14 @@ function labelTex(num, name, hit) {
   c.width = 256;
   c.height = 128;
   const g = c.getContext("2d");
-  g.fillStyle = hit ? "#b0654f" : "rgba(255,255,255,0.95)";
+  g.fillStyle = hit ? THEME.hitLine : "rgba(255,255,255,0.95)";
   roundRect(g, 4, 4, 248, 120, 22);
   g.fill();
   g.textAlign = "center";
-  g.fillStyle = hit ? "#fff" : "#7c6845";
+  g.fillStyle = hit ? "#fff" : THEME.seatNo;
   g.font = "700 30px system-ui,sans-serif";
   g.fillText(num, 128, 44);
-  g.fillStyle = hit ? "#fff" : "#2f2e2b";
+  g.fillStyle = hit ? "#fff" : THEME.name;
   g.font = `800 ${name.length > 9 ? 32 : 42}px system-ui,sans-serif`;
   g.fillText(name, 128, 98);
   const t = new THREE.CanvasTexture(c);
@@ -2587,7 +4114,7 @@ function build3d(L) {
   renderer.shadowMap.enabled = true;
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf3f1ec);
+  scene.background = new THREE.Color(THEME.bg3d);
   const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
   const ctl = new THREE.OrbitControls(cam, renderer.domElement);
   ctl.enableDamping = true;
@@ -2608,13 +4135,17 @@ function build3d(L) {
     RD = D + 2.4;
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(RW, RD),
-    new THREE.MeshStandardMaterial({ color: 0xb5b0a6 }),
+    new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.floor3d) }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xf3efe4 }),
-    glass = new THREE.MeshStandardMaterial({ color: 0xbfd0dc, transparent: true, opacity: 0.6 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.wall3d) }),
+    glass = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(THEME.window),
+      transparent: true,
+      opacity: 0.6,
+    });
   const sides = {
     top: { x: 0, z: -RD / 2, len: RW, rot: 0 },
     bottom: { x: 0, z: RD / 2, len: RW, rot: 0 },
@@ -2647,30 +4178,57 @@ function build3d(L) {
     const geo = sd.rot
       ? new THREE.BoxGeometry(0.08, 1.0, bl)
       : new THREE.BoxGeometry(bl, 1.0, 0.08);
-    const b = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x4a5a4f }));
+    const b = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.board) }),
+    );
     b.position.set(sd.x * (sd.rot ? 0.98 : 1), 1.0, sd.z * (sd.rot ? 1 : 0.98));
     scene.add(b);
   }
-  const deskMat = new THREE.MeshStandardMaterial({ color: 0xe4d5b7, roughness: 0.7 }),
-    legMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.4 }),
-    chairMat = new THREE.MeshStandardMaterial({ color: 0x4a4844, roughness: 0.6 });
+  const deskMats = {},
+    deskMat = (c) =>
+      (deskMats[c] =
+        deskMats[c] ||
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.7 })),
+    legMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(THEME.legs3d),
+      metalness: 0.4,
+    }),
+    chairMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(THEME.chair3d),
+      roughness: 0.6,
+    });
   for (const o of G.objs) {
-    if (o.type === "T") {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 0.75, 0.6),
-        new THREE.MeshStandardMaterial({ color: 0x8d97a0 }),
+    const f = FURN[o.type] || FURN.X,
+      sz = furnSize(o);
+    const g = new THREE.Group();
+    g.position.set(wx(o.x), 0, wz(o.y));
+    g.rotation.y = (-(o.rot || 0) * Math.PI) / 180;
+    scene.add(g);
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(f.color),
+      transparent: o.type === "D",
+      opacity: o.type === "D" ? 0.85 : 1,
+    });
+    let m;
+    if (o.type === "P") {
+      m = new THREE.Mesh(
+        new THREE.CylinderGeometry(sz.w * 0.3, sz.w * 0.22, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x9a7d62 }),
       );
-      m.position.set(wx(o.x), 0.375, wz(o.y));
-      m.castShadow = true;
-      scene.add(m);
+      m.position.y = 0.2;
+      g.add(m);
+      m = new THREE.Mesh(new THREE.SphereGeometry(sz.w * 0.45, 12, 10), mat);
+      m.position.y = 0.75;
+    } else if (o.type === "M") {
+      m = new THREE.Mesh(new THREE.BoxGeometry(sz.w, sz.h, 0.06), mat);
+      m.position.y = 1.4;
     } else {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.6, 2.0, 0.76),
-        new THREE.MeshStandardMaterial({ color: 0xb39279, transparent: true, opacity: 0.85 }),
-      );
-      m.position.set(wx(o.x), 1.0, wz(o.y));
-      scene.add(m);
+      m = new THREE.Mesh(new THREE.BoxGeometry(sz.w, sz.h, sz.d), mat);
+      m.position.y = sz.h / 2;
     }
+    m.castShadow = true;
+    g.add(m);
   }
   const labels = new Array(G.n),
     hls = new Array(G.n);
@@ -2679,7 +4237,10 @@ function build3d(L) {
     g.position.set(wx(t.cx), 0, wz(t.cy));
     g.rotation.y = (-t.rot * Math.PI) / 180;
     scene.add(g);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(t.len, 0.04, t.depth), deskMat);
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(t.len, 0.04, t.depth),
+      deskMat(deskColor(G, t)),
+    );
     top.position.set(0, 0.72, 0);
     top.castShadow = true;
     top.receiveShadow = true;
@@ -2708,7 +4269,7 @@ function build3d(L) {
       g.add(post);
       const hl = new THREE.Mesh(
         new THREE.BoxGeometry(pitch - 0.08, 0.005, t.depth - 0.1),
-        new THREE.MeshStandardMaterial({ color: 0xb0654f }),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.hitLine) }),
       );
       hl.position.set(lx, 0.743, 0);
       hl.visible = false;
@@ -3174,5 +4735,144 @@ $("btnExample").onclick = () => {
     "Eksempelklassen med opdigtede navne er oprettet. Skift tilbage til din egen klasse øverst.",
   );
 };
+// ================= Klassehjælper =================
+// Når Pladsplanlæggeren er bygget ind i Klassehjælper, styrer Klassehjælper hvilken klasse der
+// vises, og elevlisten deles mellem de to. Klasser kendes på deres id.
+const ppFind = (id, name) =>
+  DB.classes.find((c) => c.id === id) ||
+  (name ? DB.classes.find((c) => c.className === name) : null);
+window.PP = {
+  onChange: null,
+  onEditGroups: null,
+  // Klassehjælper sender grupperne fra fanen Grupper: { sets, names, title }
+  setGroups(g) {
+    extGroups = g || { sets: null };
+    if (viewMode === "groups" && typeof renderView === "function") renderView();
+  },
+  current: () => ({ id: C.id, name: C.className, students: C.students.slice() }),
+  // Find eller opret klassen og returnér dens id
+  ensure(id, name, students) {
+    let c = ppFind(id, name);
+    if (!c) {
+      c = emptyClass(name);
+      c.students = students.slice();
+      DB.classes.push(c);
+      persistLocal();
+    } else if (!c.students.length && students.length) c.students = students.slice();
+    return c.id;
+  },
+  select(id) {
+    const i = DB.classes.findIndex((c) => c.id === id);
+    if (i < 0) return false;
+    if (i !== DB.cur || !this._shown) {
+      syncRoom();
+      DB.cur = i;
+      C = DB.classes[i];
+      undoStack = [];
+      $("btnUndo").disabled = true;
+      persistLocal();
+      refreshAll(true);
+      showTab(
+        C.plan && C.plan.weeks && C.plan.weeks.length
+          ? "vis"
+          : C.students.length
+            ? "lokale"
+            : "elever",
+      );
+      this._shown = true;
+    }
+    return true;
+  },
+  students(id) {
+    const c = ppFind(id);
+    return c ? c.students.slice() : null;
+  },
+  // alle planlæggerens data som tekst (Klassehjælper gemmer dem i sin fil)
+  dump: () => dbJson(),
+  // slå gemning i browseren til eller fra; fra = data fjernes fra browseren
+  setLocal(on) {
+    LOCAL_SAVE = !!on;
+    try {
+      if (on) localStorage.setItem(STORE_KEY, dbJson());
+      else localStorage.removeItem(STORE_KEY);
+    } catch (e) {}
+  },
+  onExportRules: null,
+  // skolens ferieuger, fx "42, 52, 53, 7, 12"
+  setSchoolHolidays(weeks, label) {
+    schoolHol = weeks ? { weeks, label: label || "skolens ferieplan" } : null;
+    try {
+      renderWeeksInfo();
+    } catch (e) {}
+  },
+  // Reglerne for pladserne, så Klassehjælper kan bruge dem til grupper
+  rules(id) {
+    const c = ppFind(id);
+    if (!c) return null;
+    const R = c.rules || {};
+    return {
+      avoid: (R.avoid || []).map((p) => ({ a: p.a, b: p.b, level: p.level })),
+      together: (R.together || []).map((p) => ({ a: p.a, b: p.b })),
+      spread: (c.tags || [])
+        .filter((t) => t.rule === "spread")
+        .map((t) => ({ name: t.name, members: t.members.slice() })),
+    };
+  },
+  setStudents(id, list) {
+    const c = ppFind(id);
+    if (!c || c.students.join("\n") === list.join("\n")) return;
+    c.students = list.slice();
+    persistLocal();
+    if (c === C) refreshAll(false);
+  },
+  rename(id, name) {
+    const c = ppFind(id);
+    if (!c || c.className === name) return;
+    c.className = name;
+    persistLocal();
+    if (c === C) renderClassSel();
+  },
+  // Ugens pladsplan som tegning, så man kan klikke på en plads (bruges til ros)
+  weekPlan(id) {
+    const c = ppFind(id);
+    if (!c) return null;
+    syncRoom();
+    const weeks = c.plan && c.plan.weeks;
+    if (!weeks || !weeks.length) return null;
+    const now = isoWeekOf(new Date());
+    let wk = weeks.find((w) => w.w === now.w && (!w.y || w.y === now.y));
+    if (!wk) {
+      const t = Date.now();
+      wk = weeks.filter((w) => mondayTime(w) <= t).pop() || weeks[0];
+    }
+    const keep = C;
+    C = c;
+    const keepSearch = search;
+    search = "";
+    let svg;
+    try {
+      svg = svg2d(Object.assign({}, wk, { layout: wk.layout || c.layout }), { interactive: true });
+    } finally {
+      C = keep;
+      search = keepSearch;
+    }
+    return { svg, seats: Object.assign({}, wk.seats), w: wk.w };
+  },
+};
+function isoWeekOf(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return { w: Math.ceil(((t - y0) / 864e5 + 1) / 7), y: t.getUTCFullYear() };
+}
+function mondayTime(w) {
+  const y = w.y || new Date().getFullYear();
+  const j4 = new Date(Date.UTC(y, 0, 4));
+  return j4.getTime() + ((w.w - 1) * 7 - ((j4.getUTCDay() || 7) - 1)) * 864e5;
+}
+if (document.documentElement.classList.contains("embed")) {
+  document.body.classList.add("embed");
+}
 $("btnUndo").disabled = true;
 refreshAll(true);

@@ -1,24 +1,32 @@
 // Samler programmet til én HTML-fil, der kan åbnes uden internet.
-// Brug: node build.mjs [config-fil] [output-fil]
+// Brug: node build.mjs [--html designs/farverig/index.html] [--config config.js] [--out dist/pladsplanlaegger.html]
+// Uden --out skrives også index.html i roden, så GitHub Pages viser den nyeste udgave.
+// Alle <link rel="stylesheet" href="…"> og <script src="…"> bliver lagt direkte ind i filen.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve, basename } from "node:path";
 
-const configFile = process.argv[2] || "config.js";
-const outFile = process.argv[3] || "dist/pladsplanlaegger.html";
-const read = (f) => readFileSync(f, "utf8");
-const inlineScript = (code) => "<script>\n" + code.replace(/<\/script/gi, "<\\/script") + "\n</script>";
-
-let html = read("index.html");
-const swap = (tag, content) => {
-  if (!html.includes(tag)) throw new Error("Fandt ikke: " + tag);
-  html = html.replace(tag, () => content);
+const args = process.argv.slice(2);
+const opt = (name, def) => {
+  const i = args.indexOf("--" + name);
+  return i >= 0 ? args[i + 1] : def;
 };
-swap('<link rel="stylesheet" href="style.css" />', "<style>\n" + read("style.css") + "</style>");
-swap('<script src="vendor/three.min.js"></script>', inlineScript(read("vendor/three.min.js")));
-swap('<script src="vendor/OrbitControls.js"></script>', inlineScript(read("vendor/OrbitControls.js")));
-swap('<script src="config.js"></script>', inlineScript(read(configFile)));
-swap('<script src="app.js"></script>', inlineScript(read("app.js")));
+const htmlFile = opt("html", "designs/farverig/index.html");
+const configFile = opt("config", null);
+const outFile = opt("out", "dist/pladsplanlaegger.html");
+const base = dirname(resolve(htmlFile));
+const read = (f) => readFileSync(f, "utf8");
+const safe = (code) => code.replace(/<\/script/gi, "<\\/script");
 
+let html = read(htmlFile);
+html = html.replace(/<link rel="stylesheet" href="([^"]+)"\s*\/?>/g, (_, href) => "<style>\n" + read(resolve(base, href)) + "\n</style>");
+html = html.replace(/<script src="([^"]+)"><\/script>/g, (_, src) => {
+  const file = configFile && basename(src) === "config.js" ? resolve(configFile) : resolve(base, src);
+  return "<script>\n" + safe(read(file)) + "\n</script>";
+});
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, html);
 console.log("Skrev " + outFile + " (" + Math.round(html.length / 1024) + " KB)");
+if (!process.argv.includes("--out")) {
+  writeFileSync("index.html", html);
+  console.log("Skrev index.html");
+}

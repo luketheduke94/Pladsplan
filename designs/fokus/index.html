@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Sikkerhedsregler: kun programmets egen kode må køre, og programmet henter intet fra nettet -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-src 'self' blob: data: about:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Pladsplanlægger</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- ============ TOPLINJE MED TRIN ============ -->
+    <header class="bar">
+      <div class="brand"><span class="brand-dot"></span>Pladsplan</div>
+
+      <details class="menu" id="ctxMenu">
+        <summary class="ctx" title="Skift klasse eller lokale">
+          <span class="ctx-ico">🏫</span><span id="ctxLabel"></span><span class="chev">▾</span>
+        </summary>
+        <div class="menu-pop left wide">
+          <div class="ctx-grid">
+            <div>
+              <div class="hint">Klasse</div>
+              <div class="pad"><select id="classSel"></select></div>
+              <div class="pad">
+                <input type="text" id="className" placeholder="Klassens navn" />
+              </div>
+              <button id="btnAddClass">＋ Ny klasse</button>
+              <button id="btnCopyClass">⧉ Kopiér klassen (uden plan)</button>
+              <button id="btnDelClass" class="danger">Slet klassen</button>
+            </div>
+            <div>
+              <div class="hint">Lokale</div>
+              <div class="pad"><select id="roomSel"></select></div>
+              <div class="pad"><input type="text" id="roomName" placeholder="Lokalets navn" /></div>
+              <button id="btnAddRoom">＋ Nyt lokale</button>
+              <div class="hint">Samme elever og regler, men egen bordopstilling og plan.</div>
+              <button id="btnDelRoom" class="danger">Slet lokalet</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <nav id="tabs" class="stepper">
+        <button data-t="elever" class="on" style="--c: #ff6b9a">
+          <span class="num">1</span><span class="lbl">Elever</span>
+        </button>
+        <button data-t="lokale" style="--c: #ffb547">
+          <span class="num">2</span><span class="lbl">Lokale</span>
+        </button>
+        <button data-t="regler" style="--c: #3ee0a5">
+          <span class="num">3</span><span class="lbl">Regler</span>
+        </button>
+        <button data-t="uger" style="--c: #57a6ff">
+          <span class="num">4</span><span class="lbl">Plan</span>
+        </button>
+        <button data-t="vis" style="--c: #b388ff">
+          <span class="num">5</span><span class="lbl">Se plan</span>
+        </button>
+      </nav>
+
+      <span id="shPill" class="pill-status" style="display: none"></span>
+      <button class="icon-btn" id="btnUndo" title="Fortryd (Ctrl+Z)">↶</button>
+      <details class="menu" id="mFile">
+        <summary class="icon-btn" title="Fil og deling">☰</summary>
+        <div class="menu-pop">
+          <button id="btnSave">Gem fil</button>
+          <label
+            >Åbn fil<input type="file" id="fileOpen" accept=".json,application/json" hidden
+          /></label>
+          <div class="hint">Filen indeholder alle klasser med lokaler, regler og planer.</div>
+          <div class="sep"></div>
+          <button id="btnShNew">Opret fælles fil…</button>
+          <button id="btnShOpen">Forbind til fælles fil…</button>
+          <button id="btnShOff" class="danger" style="display: none">Afbryd den fælles fil</button>
+          <div class="hint">Læg filen i en mappe i Google Drev, som I begge har på computeren.</div>
+        </div>
+      </details>
+    </header>
+    <div id="shBar"></div>
+
+    <main>
+      <!-- 1 ELEVER -->
+      <section id="s-elever" class="on" style="--c: #ff6b9a">
+        <div class="stage two">
+          <div class="panel">
+            <div class="panel-head">
+              <h2><span class="step">1</span>Hvem går i klassen?</h2>
+              <details class="menu">
+                <summary class="icon-btn" title="Mere">⋯</summary>
+                <div class="menu-pop">
+                  <button id="btnSort">Sortér alfabetisk</button>
+                  <button id="btnExample">Prøv med eksempelklasse</button>
+                </div>
+              </details>
+            </div>
+            <textarea id="students" spellcheck="false" placeholder="Ét navn pr. linje…"></textarea>
+          </div>
+          <div class="side-stack">
+            <div class="panel stat">
+              <div class="big" id="studentCount"></div>
+              <div id="studentWarn"></div>
+            </div>
+            <label class="panel drop">
+              <span class="drop-ico">⇪</span>
+              <b>Hent navne fra et regneark</b>
+              <small>.xlsx eller .csv – programmet bruger fornavnet</small>
+              <input type="file" id="fileNames" accept=".xlsx,.csv,.tsv,.txt" hidden />
+            </label>
+            <div class="panel">
+              <h3>Noter til vikar</h3>
+              <textarea id="notes" class="short" placeholder="Kommer med på vikararket…"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="next"><button class="b go" data-go="lokale">Næste: Lokale →</button></div>
+      </section>
+
+      <!-- 2 LOKALE -->
+      <section id="s-lokale" style="--c: #ffb547">
+        <div class="studio">
+          <div class="studio-top">
+            <h2><span class="step">2</span>Tegn lokalet</h2>
+            <div class="seg" id="modeSeg">
+              <button data-mode="grid">Gitter</button><button data-mode="free">Frie borde</button>
+            </div>
+            <span class="sp"></span>
+            <span id="seatCount" class="chip"></span>
+            <details class="menu" id="mPreset">
+              <summary class="b ghost">Opstillinger</summary>
+              <div class="menu-pop" id="presetPop" style="min-width: 260px"></div>
+            </details>
+            <details class="menu drawer">
+              <summary class="b ghost">⚙ Indstillinger</summary>
+              <div class="menu-pop drawer-pop">
+                <h3>Lokalet</h3>
+                <div class="fields">
+                  <label class="field gridOnly"
+                    ><span>Rækker</span><input type="number" id="gRows" min="1" max="24"
+                  /></label>
+                  <label class="field gridOnly"
+                    ><span>Kolonner</span><input type="number" id="gCols" min="1" max="40"
+                  /></label>
+                  <label class="field gridOnly"
+                    ><span>Personer pr. bord</span
+                    ><select id="tableSize">
+                      <option>1</option>
+                      <option>2</option>
+                      <option>3</option>
+                      <option>4</option>
+                    </select></label
+                  >
+                  <label class="field freeOnly"
+                    ><span>Bredde (m)</span
+                    ><input type="number" id="roomW" min="3" max="30" step="0.5"
+                  /></label>
+                  <label class="field freeOnly"
+                    ><span>Længde (m)</span
+                    ><input type="number" id="roomH" min="3" max="30" step="0.5"
+                  /></label>
+                  <label class="field"
+                    ><span>Tavle</span
+                    ><select id="boardSide">
+                      <option value="top">Øverst</option>
+                      <option value="bottom">Nederst</option>
+                      <option value="left">Venstre side</option>
+                      <option value="right">Højre side</option>
+                    </select></label
+                  >
+                  <label class="field"
+                    ><span>Vinduer</span
+                    ><select id="windows">
+                      <option value="left">Venstre side</option>
+                      <option value="right">Højre side</option>
+                      <option value="top">Øverst</option>
+                      <option value="bottom">Nederst</option>
+                      <option value="none">Ingen</option>
+                    </select></label
+                  >
+                  <label class="field"
+                    ><span>Nummerér fra</span
+                    ><select id="numberFrom">
+                      <option value="left">Venstre / øverst</option>
+                      <option value="right">Højre / nederst</option>
+                    </select></label
+                  >
+                </div>
+                <h3>Sådan virker det</h3>
+                <p class="help" id="lokHelp"></p>
+                <p class="help" id="lokFoot"></p>
+              </div>
+            </details>
+          </div>
+
+          <div id="gridPart" class="studio-body">
+            <div class="dock">
+              <div class="seg vertical" id="tools">
+                <button class="tool on" data-f="u" data-icon title="Plads der vender op">↑</button
+                ><button class="tool" data-f="d" data-icon title="Plads der vender ned">↓</button
+                ><button class="tool" data-f="l" data-icon title="Plads der vender mod venstre">
+                  ←</button
+                ><button class="tool" data-f="r" data-icon title="Plads der vender mod højre">
+                  →</button
+                ><button class="tool" data-f="SEL" title="Markér et område">⬚</button>
+              </div>
+              <details class="menu" id="mFurn">
+                <summary class="dock-btn" id="furnSum" title="Inventar">Inventar</summary>
+                <div class="menu-pop side" id="furnPop"></div>
+              </details>
+              <details class="menu">
+                <summary class="dock-btn" title="Flere handlinger">⋯</summary>
+                <div class="menu-pop side">
+                  <button id="btnFill">Udfyld alle felter</button>
+                  <button id="btnAllBoard">Vend alle mod tavlen</button>
+                  <div class="sep"></div>
+                  <button id="btnClearGrid" class="danger">Ryd alle felter</button>
+                </div>
+              </details>
+            </div>
+            <div class="canvas">
+              <div id="selSlot" style="display: none">
+                <div class="selbar" id="selHint">
+                  <span class="small"
+                    >Træk en firkant hen over felterne. Træk i markeringen for at flytte den.</span
+                  >
+                </div>
+                <div class="selbar" id="selBar" style="display: none">
+                  <span class="small strong" id="selInfo">Markering</span>
+                  <span class="seg"
+                    ><button data-sa="left" title="Venstre">←</button
+                    ><button data-sa="up" title="Op">↑</button
+                    ><button data-sa="down" title="Ned">↓</button
+                    ><button data-sa="right" title="Højre">→</button></span
+                  >
+                  <button class="b ghost" data-sa="copy">Kopiér</button>
+                  <details class="menu">
+                    <summary class="b ghost">Vend og drej</summary>
+                    <div class="menu-pop left">
+                      <button data-sa="turn">Vend 180°</button>
+                      <button data-sa="rot">Drej 90° med uret</button>
+                      <button data-sa="mirror">Spejl venstre ↔ højre</button>
+                      <div class="sep"></div>
+                      <button data-sa="delrows">Fjern de markerede rækker helt</button>
+                      <button data-sa="delcols">Fjern de markerede kolonner helt</button>
+                    </div>
+                  </details>
+                  <button class="b ghost danger" data-sa="del">Slet</button>
+                  <button class="icon-btn" data-sa="none" title="Fjern markering">✕</button>
+                </div>
+                <div class="selbar" id="pasteBar" style="display: none">
+                  <span class="small"
+                    ><b>Indsæt kopi:</b> klik på feltet, hvor kopiens øverste venstre hjørne skal
+                    være.</span
+                  >
+                  <button class="b ghost" id="pasteCancel">Annullér</button>
+                </div>
+              </div>
+              <div class="gridwrap"><div id="gridBox"></div></div>
+              <p class="hint-line">
+                Hold musen over gitteret for at se <b>+</b>, der indsætter en række eller kolonne.
+              </p>
+            </div>
+          </div>
+
+          <div id="freePart" class="studio-body col">
+            <div class="selbar">
+              <button class="b ghost" id="fAdd">＋ Bord</button>
+              <details class="menu">
+                <summary class="b ghost">＋ Inventar</summary>
+                <div class="menu-pop left" id="fFurnPop"></div>
+              </details>
+              <button
+                class="b ghost"
+                id="fFromGrid"
+                title="Erstatter de frie borde med opstillingen fra gitteret"
+              >
+                Hent fra gitteret
+              </button>
+              <span class="sp"></span>
+              <span id="seatCount2" class="chip"></span>
+            </div>
+            <div class="selbar" id="fSel">
+              <span class="small strong" id="fSelName">Valgt bord</span>
+              <span class="tOnly row">
+                <span class="seg"
+                  ><button id="fRotL">↺ 15°</button><button id="fRotR">↻ 15°</button></span
+                >
+                <label class="small"
+                  >Vinkel <input type="number" id="fRot" step="5" style="width: 64px"
+                /></label>
+                <label class="small"
+                  >Pladser
+                  <select id="fN">
+                    <option>1</option>
+                    <option>2</option>
+                    <option>3</option>
+                    <option>4</option>
+                  </select></label
+                >
+                <button class="b ghost" id="fCopy">Kopiér</button>
+              </span>
+              <button class="b ghost danger" id="fDel">Slet</button>
+              <span class="muted small" id="fNone"
+                >Klik på et bord for at vælge det. Træk for at flytte.</span
+              >
+            </div>
+            <div class="gridwrap"><div id="freeBox"></div></div>
+          </div>
+        </div>
+        <div class="next">
+          <button class="b ghost" data-go="elever">← Elever</button
+          ><button class="b go" data-go="regler">Næste: Regler →</button>
+        </div>
+      </section>
+
+      <!-- 3 REGLER -->
+      <section id="s-regler" style="--c: #3ee0a5">
+        <div class="narrow">
+          <h2 class="title"><span class="step">3</span>Regler</h2>
+          <details class="acc" open>
+            <summary>
+              <span class="acc-ico" style="--k: #3ee0a5">↻</span
+              ><span
+                ><b>Hver uge</b
+                ><small>Nye sidekammerater, nye pladser og retfærdig rotation</small></span
+              >
+            </summary>
+            <div class="acc-body">
+              <label class="switch"
+                ><input type="checkbox" id="rNewNb" /><i></i
+                ><span
+                  ><b>Ny sidekammerat</b><small>Ikke ved siden af den samme to uger i træk.</small>
+                  <select id="nbMode" class="mini">
+                    <option value="side">Alle lige ved siden af</option>
+                    <option value="table">Kun bordmakker</option>
+                  </select></span
+                ></label
+              >
+              <label class="switch"
+                ><input type="checkbox" id="rNewSeat" /><i></i
+                ><span
+                  ><b>Nyt pladsnummer</b><small>Ingen får samme plads to uger i træk.</small></span
+                ></label
+              >
+              <label class="switch"
+                ><input type="checkbox" id="rSpread" /><i></i
+                ><span
+                  ><b>Spred makkerne</b><small>De samme sidder ikke sammen for tit.</small></span
+                ></label
+              >
+              <label class="switch"
+                ><input type="checkbox" id="rRotate" /><i></i
+                ><span
+                  ><b>Retfærdig rotation</b
+                  ><small>Alle skiftes til forrest, bagerst og ved vinduet.</small></span
+                ></label
+              >
+            </div>
+          </details>
+          <details class="acc" open>
+            <summary>
+              <span class="acc-ico" style="--k: #ff6b9a">✕</span
+              ><span
+                ><b>Må ikke sidde sammen</b><small>Par der skal holdes fra hinanden</small></span
+              >
+            </summary>
+            <div class="acc-body">
+              <div class="pairrow">
+                <select id="avA"></select
+                ><span class="muted">og</span
+                ><select id="avB"></select>
+                <select id="avLevel">
+                  <option value="close">Ikke tæt på</option>
+                  <option value="side">Ikke ved siden af</option>
+                </select>
+                <button class="b go" id="btnAddAvoid">Tilføj</button>
+              </div>
+              <div id="avoidList" class="pills"></div>
+            </div>
+          </details>
+          <details class="acc">
+            <summary>
+              <span class="acc-ico" style="--k: #57a6ff">♥</span
+              ><span
+                ><b>Skal sidde sammen</b
+                ><small>Fx en elev, der har brug for en bestemt makker</small></span
+              >
+            </summary>
+            <div class="acc-body">
+              <div class="pairrow">
+                <select id="tgA"></select
+                ><span class="muted">og</span
+                ><select id="tgB"></select>
+                <button class="b go" id="btnAddTogether">Tilføj</button>
+              </div>
+              <div id="togetherList" class="pills"></div>
+            </div>
+          </details>
+          <details class="acc">
+            <summary>
+              <span class="acc-ico" style="--k: #ffb547">⌖</span
+              ><span
+                ><b>Placering af enkelte elever</b><small>Forrest eller fast plads</small></span
+              >
+            </summary>
+            <div class="acc-body">
+              <div class="pairrow">
+                <select id="plName"></select>
+                <select id="plType">
+                  <option value="front">Sidder i de forreste</option>
+                  <option value="fixed">Fast plads nr.</option>
+                </select>
+                <input type="number" id="plVal" min="1" value="1" style="width: 60px" />
+                <span id="plUnit" class="muted small">rækker</span>
+                <button class="b go" id="btnAddPlace">Tilføj</button>
+              </div>
+              <div id="placeList" class="pills"></div>
+            </div>
+          </details>
+          <details class="acc">
+            <summary>
+              <span class="acc-ico" style="--k: #b388ff">#</span
+              ><span
+                ><b>Mærker</b><small>Spred en gruppe elever ud, eller sæt dem forrest</small></span
+              >
+            </summary>
+            <div class="acc-body">
+              <div class="fields">
+                <label class="field"
+                  ><span>Navn på mærke</span><input type="text" id="tagName" style="width: 190px"
+                /></label>
+                <label class="field"
+                  ><span>Regel</span
+                  ><select id="tagRule">
+                    <option value="spread">Spred dem ud</option>
+                    <option value="front">Forreste rækker</option>
+                    <option value="none">Kun som mærke</option>
+                  </select></label
+                >
+                <label class="field" id="tagValWrap" style="display: none"
+                  ><span>Rækker</span><input type="number" id="tagVal" min="1" value="2"
+                /></label>
+                <button class="b go" id="btnAddTag">Gem mærke</button>
+              </div>
+              <div class="memberlist" id="tagMembers"></div>
+              <div id="tagList" class="pills"></div>
+            </div>
+          </details>
+        </div>
+        <div class="next">
+          <button class="b ghost" data-go="lokale">← Lokale</button
+          ><button class="b go" data-go="uger">Næste: Plan →</button>
+        </div>
+      </section>
+
+      <!-- 4 PLAN -->
+      <section id="s-uger" style="--c: #57a6ff">
+        <div class="launch">
+          <h2 class="title"><span class="step">4</span>Lav pladsplanen</h2>
+          <div class="period">
+            <label class="field"
+              ><span>Fra uge</span><input type="number" id="wStartW" min="1" max="53"
+            /></label>
+            <label class="field"
+              ><span>År</span
+              ><input type="number" id="wStartY" min="2020" max="2100" style="width: 80px"
+            /></label>
+            <span class="arrow">→</span>
+            <label class="field"
+              ><span>Til uge</span><input type="number" id="wEndW" min="1" max="53"
+            /></label>
+            <label class="field"
+              ><span>År</span
+              ><input type="number" id="wEndY" min="2020" max="2100" style="width: 80px"
+            /></label>
+          </div>
+          <label class="field hol"
+            ><span>Ferieuger uden skema</span
+            ><input type="text" id="wHol" placeholder="fx 42, 52, 53, 7, 12"
+          /></label>
+          <p class="muted small" id="weekSummary"></p>
+          <button class="launch-btn" id="btnGen"><span>✦</span>Lav pladsplan</button>
+          <div><span id="genStatus" class="muted small"></span></div>
+          <div class="progress"><div id="prog"></div></div>
+          <div id="genResult"></div>
+          <details class="acc small-acc">
+            <summary>
+              <span class="acc-ico" style="--k: #57a6ff">⟲</span
+              ><span
+                ><b>Lav planen om fra en bestemt uge</b
+                ><small>Fx ved en ny elev – ugerne før ændres ikke</small></span
+              >
+            </summary>
+            <div class="acc-body pairrow">
+              <select id="fromWeek"></select
+              ><button class="b go" id="btnGenFrom">Lav om</button>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- 5 SE PLAN -->
+      <section id="s-vis" style="--c: #b388ff">
+        <div class="viewer">
+          <div class="float-top">
+            <div class="weeknav">
+              <button class="icon-btn" id="prev" aria-label="Forrige uge">‹</button>
+              <select id="weekSel"></select>
+              <button class="icon-btn" id="next" aria-label="Næste uge">›</button>
+            </div>
+            <div class="seg" id="modes">
+              <button class="on" data-m="2d">2D</button><button data-m="3d">3D</button
+              ><button data-m="list">Liste</button><button data-m="groups">Grupper</button
+              ><button data-m="stats">Statistik</button>
+            </div>
+          </div>
+          <div id="weekCheck"></div>
+          <div id="noPlan" class="panel empty">
+            <p>Der er ingen plan endnu.</p>
+            <button class="b go" data-go="uger">Gå til trin 4 →</button>
+          </div>
+          <div id="v2d"></div>
+          <div class="muted small" id="swapTip">Klik på to pladser for at bytte dem.</div>
+          <div id="v3d">
+            <div class="hint3d">Træk for at dreje · scroll eller knib for at zoome</div>
+          </div>
+          <div id="vList" class="panel"></div>
+          <div id="vGroups"></div>
+          <div id="vStats" class="panel"></div>
+        </div>
+        <div class="dockbar">
+          <input type="search" id="search" placeholder="Find elev…" />
+          <button class="dock-act" id="btnRnd"><span>🎲</span>Tilfældig</button>
+          <button class="dock-act" id="btnBoard"><span>⛶</span>Tavle</button>
+          <details class="menu">
+            <summary class="dock-act"><span>⎙</span>Udskriv</summary>
+            <div class="menu-pop up">
+              <button id="btnPrintWeek">Print denne uge</button>
+              <button id="btnPrintAll">Print alle uger</button>
+              <button id="btnCards">Bordkort til denne uge</button>
+              <button id="btnVikar">Vikarark for denne uge</button>
+              <div class="sep"></div>
+              <button id="btnPdfWeek">Download PDF – denne uge</button>
+              <button id="btnPdfAll">Download PDF – alle uger</button>
+              <button id="btnPngWeek">Download billede (PNG)</button>
+              <button id="btnCsv">Hent som regneark (CSV)</button>
+              <button id="btnStudentView">Elevvisning (fil uden regler)</button>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <div id="board">
+      <div class="top">
+        <h2 id="boardTitle"></h2>
+        <button class="b go" id="bRnd">🎲 Tilfældig</button>
+        <button class="icon-btn" id="bPrev">‹</button><button class="icon-btn" id="bNext">›</button
+        ><button class="b ghost" id="bClose">Luk</button>
+      </div>
+      <div class="svgbox" id="boardSvg"></div>
+    </div>
+
+    <div id="rnd" role="dialog" aria-label="Tilfældig">
+      <div class="rnd-card">
+        <div class="rnd-head">
+          <div class="seg" id="rndTabs">
+            <button class="on" data-rt="one">Elev</button><button data-rt="pairs">Par</button
+            ><button data-rt="groups">Grupper</button>
+          </div>
+          <span class="sp"></span>
+          <details class="menu" id="rndWho">
+            <summary class="b ghost" id="rndWhoSum">Hvem er med</summary>
+            <div class="menu-pop" style="min-width: 280px">
+              <div class="hint">Fjern fx elever, der er fraværende i dag.</div>
+              <div class="pad row">
+                <button class="b ghost" id="rndAll">Alle</button
+                ><button class="b ghost" id="rndNone">Ingen</button>
+              </div>
+              <div class="memberlist" id="rndList"></div>
+            </div>
+          </details>
+          <button class="icon-btn" id="rndClose" title="Luk">✕</button>
+        </div>
+        <div class="rnd-body">
+          <div data-rp="one">
+            <div class="rnd-big" id="rndName">Klar?</div>
+            <div class="center">
+              <button class="launch-btn small" id="rndPick"><span>🎲</span>Træk en elev</button>
+            </div>
+            <div class="center">
+              <label class="small"
+                ><input type="checkbox" id="rndNoRepeat" checked /> Uden gentagelse</label
+              >
+            </div>
+            <p class="muted small center" id="rndDrawn"></p>
+          </div>
+          <div data-rp="pairs" style="display: none">
+            <div class="center">
+              <button class="launch-btn small" id="rndMakePairs"><span>👯</span>Lav par</button>
+            </div>
+            <p class="muted small center">Ved ulige antal bliver én gruppe på tre.</p>
+          </div>
+          <div data-rp="groups" style="display: none">
+            <div class="center">
+              <span class="seg"
+                ><label
+                  ><input type="radio" name="rndMode" value="count" checked /> Antal grupper</label
+                ><label
+                  ><input type="radio" name="rndMode" value="size" /> Elever pr. gruppe</label
+                ></span
+              >
+              <input type="number" id="rndN" min="1" max="40" value="4" style="width: 70px" />
+              <button class="launch-btn small" id="rndMakeGroups"><span>✦</span>Lav grupper</button>
+            </div>
+            <p class="muted small center" id="rndGroupInfo"></p>
+          </div>
+          <div class="center" id="rndOpts">
+            <label class="small"
+              ><input type="checkbox" id="rndRules" checked /> Tag hensyn til
+              <b>Må ikke sidde sammen</b></label
+            >
+          </div>
+          <div id="rndOut" class="groupcards rnd-out"></div>
+          <div class="center">
+            <button class="b ghost" id="rndCopy" style="display: none">Kopiér resultatet</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="toast"></div>
+    <div id="printArea"></div>
+
+    <script src="theme.js"></script>
+    <script src="../../vendor/three.min.js"></script>
+    <script src="../../vendor/OrbitControls.js"></script>
+    <script src="../../config.js"></script>
+    <script src="../../app.js"></script>
+    <script src="../shared-ui.js"></script>
+  </body>
+</html>
