@@ -77,7 +77,7 @@ textarea {
 .side {
   width: 250px;
   flex: none;
-  background: #fff;
+  background: var(--card);
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -170,7 +170,7 @@ section.on {
   flex: 1;
   min-width: 0;
   border: none;
-  background: #fff;
+  background: var(--card);
   font-weight: 700;
   border-radius: 10px;
   padding: 7px 8px;
@@ -204,7 +204,7 @@ section.on {
   display: grid;
   place-items: center;
   font-size: 19px;
-  background: color-mix(in srgb, var(--c) 14%, white);
+  background: color-mix(in srgb, var(--c) 14%, var(--card));
   flex: none;
   transition: transform 0.15s;
 }
@@ -218,10 +218,10 @@ section.on {
   font-size: 12px;
 }
 #tabs button.on {
-  background: color-mix(in srgb, var(--c) 12%, white);
+  background: color-mix(in srgb, var(--c) 12%, var(--card));
 }
 #tabs button.on .ico {
-  background: var(--c);
+  background: var(--fill, var(--c));
   transform: scale(1.05);
   box-shadow: 0 6px 14px color-mix(in srgb, var(--c) 40%, transparent);
 }
@@ -263,7 +263,7 @@ section.on {
   display: grid;
   place-items: center;
   font-size: 28px;
-  background: var(--c);
+  background: var(--fill, var(--c));
   box-shadow: 0 10px 22px color-mix(in srgb, var(--c) 35%, transparent);
 }
 .ptitle {
@@ -354,7 +354,7 @@ section.on {
 /* ---------- knapper ---------- */
 .b {
   border: 1px solid var(--line2);
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   padding: 8px 14px;
   cursor: pointer;
@@ -381,7 +381,7 @@ section.on {
   cursor: default;
 }
 .b.primary {
-  background: var(--c);
+  background: var(--fill, var(--c));
   border-color: transparent;
   color: #fff;
   box-shadow: 0 6px 14px color-mix(in srgb, var(--c) 35%, transparent);
@@ -420,7 +420,7 @@ section.on {
   height: 36px;
   border-radius: 11px;
   border: 1px solid var(--line2);
-  background: #fff;
+  background: var(--card);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
@@ -440,7 +440,7 @@ textarea {
   border: 1.5px solid var(--line2);
   border-radius: 10px;
   padding: 7px 10px;
-  background: #fff;
+  background: var(--card);
   font-size: 13.5px;
 }
 input:focus,
@@ -474,11 +474,11 @@ textarea.short {
   padding: 6px 9px;
 }
 .pact .seg {
-  background: #fff;
+  background: var(--card);
   box-shadow: var(--shadow);
 }
 .pact .seg button.on {
-  background: var(--c);
+  background: var(--fill, var(--c));
   color: #fff;
 }
 
@@ -506,10 +506,10 @@ textarea.short {
   gap: 5px;
 }
 .seg button:hover {
-  background: #fff;
+  background: var(--card);
 }
 .seg button.on {
-  background: #fff;
+  background: var(--card);
   color: color-mix(in srgb, var(--c) 80%, black);
   box-shadow: 0 2px 6px rgba(39, 35, 64, 0.1);
 }
@@ -517,7 +517,7 @@ textarea.short {
   padding: 4px 9px;
 }
 .tools button.on {
-  background: var(--c);
+  background: var(--fill, var(--c));
   color: #fff;
 }
 
@@ -536,7 +536,7 @@ details.menu > summary::-webkit-details-marker {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 16px 40px rgba(39, 35, 64, 0.16);
@@ -609,7 +609,7 @@ details.menu > summary::-webkit-details-marker {
   border-radius: 4px;
 }
 #mFurn.on > summary {
-  background: var(--c);
+  background: var(--fill, var(--c));
   color: #fff;
 }
 
@@ -706,7 +706,7 @@ details.tip p {
   overflow-x: auto;
   max-width: 100%;
   padding: 14px;
-  background: #fbfaff;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 14px;
 }
@@ -726,7 +726,7 @@ details.tip p {
   width: 30px;
   height: 30px;
   border-radius: 7px;
-  background: #fff;
+  background: var(--card);
   border: 1.5px dashed #e3def2;
   cursor: pointer;
   font-size: 10.5px;
@@ -775,7 +775,7 @@ details.tip p {
   height: 16px;
   border-radius: 50%;
   border: none;
-  background: var(--c);
+  background: var(--fill, var(--c));
   color: #fff;
   font-size: 12px;
   line-height: 14px;
@@ -836,12 +836,12 @@ details.tip p {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   transition: left 0.2s;
 }
 .switch input:checked + i {
-  background: var(--c);
+  background: var(--fill, var(--c));
 }
 .switch input:checked + i::after {
   left: 20px;
@@ -911,7 +911,7 @@ details.tip p {
   border: 1.5px solid var(--line2);
   border-radius: 12px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--card);
   font-size: 13px;
   margin: 10px 0;
 }
@@ -925,7 +925,7 @@ details.tip p {
 
 /* ---------- uger ---------- */
 .hero {
-  background: linear-gradient(135deg, #ffffff 0%, var(--soft) 100%);
+  background: linear-gradient(135deg, var(--card) 0%, var(--soft) 100%);
 }
 .hero .b.big {
   margin-top: 6px;
@@ -993,7 +993,7 @@ details.tip p {
   align-items: center;
   flex-wrap: wrap;
   margin-bottom: 14px;
-  background: #fff;
+  background: var(--card);
   padding: 10px;
   border-radius: var(--r);
   box-shadow: var(--shadow);
@@ -1019,7 +1019,7 @@ details.tip p {
 #v2d,
 #vGroups .svgw {
   overflow-x: auto;
-  background: #fff;
+  background: var(--card);
   border-radius: var(--r);
   padding: 8px;
   box-shadow: var(--shadow);
@@ -1075,7 +1075,7 @@ table.list th {
   max-height: 70vh;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
 }
 .matrix table {
   border-collapse: collapse;
@@ -1093,7 +1093,7 @@ table.list th {
 .matrix th.rn {
   position: sticky;
   left: 0;
-  background: #fff;
+  background: var(--card);
   text-align: right;
   padding: 0 8px;
   width: auto;
@@ -1103,7 +1103,7 @@ table.list th {
 .matrix thead th {
   position: sticky;
   top: 0;
-  background: #fff;
+  background: var(--card);
   height: 90px;
   vertical-align: bottom;
   z-index: 2;
@@ -1126,7 +1126,7 @@ table.list th {
   padding: 12px 16px;
   min-width: 150px;
   font-size: 13.5px;
-  color: #272340;
+  color: var(--ink);
 }
 #vGroups .toolbar {
   box-shadow: none;
@@ -1139,7 +1139,7 @@ table.list th {
 #board {
   position: fixed;
   inset: 0;
-  background: #fbfaff;
+  background: var(--bg);
   z-index: 50;
   display: none;
   flex-direction: column;
@@ -1180,7 +1180,7 @@ table.list th {
   padding: 20px;
 }
 .rnd-card {
-  background: #fff;
+  background: var(--card);
   border-radius: 22px;
   box-shadow: 0 30px 70px rgba(39, 35, 64, 0.3);
   width: min(1000px, 100%);
@@ -1316,7 +1316,7 @@ table.list th {
 }
 @media print {
   body {
-    background: #fff;
+    background: var(--card);
   }
   .app,
   #board,
@@ -1361,7 +1361,7 @@ table.list th {
   background: var(--soft);
 }
 .studio-top .seg button.on {
-  background: var(--c);
+  background: var(--fill, var(--c));
   color: #fff;
 }
 .chip {
@@ -1410,12 +1410,12 @@ table.list th {
   justify-content: center;
   font-size: 19px;
   padding: 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   color: var(--ink2);
 }
 .seg.vertical button.on {
-  background: var(--c);
+  background: var(--fill, var(--c));
   color: #fff;
   box-shadow: 0 4px 12px color-mix(in srgb, var(--c) 40%, transparent);
 }
@@ -1433,7 +1433,7 @@ table.list th {
   width: 52px;
   min-height: 44px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
   cursor: pointer;
   font-size: 18px;
   font-weight: 700;
@@ -1454,7 +1454,7 @@ table.list th {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent);
 }
 #mFurn.on > summary {
-  background: var(--c);
+  background: var(--fill, var(--c));
   color: #fff;
 }
 .menu-pop.side {
@@ -1635,7 +1635,7 @@ html.embed main {
 }
 .mixc {
   border: 1.5px solid #e6e2f0;
-  background: #fff;
+  background: var(--card);
   border-radius: 999px;
   padding: 3px 10px;
   font: inherit;
@@ -1667,7 +1667,7 @@ html.embed #rndTabs [data-rt="groups"] {
 }
 .groupcards > div.gcardx:hover,
 .groupcards > div.gcardx.on {
-  background: color-mix(in srgb, var(--gc) 30%, white) !important;
+  background: color-mix(in srgb, var(--gc) 30%, var(--card)) !important;
   box-shadow: 0 4px 14px rgba(39, 35, 64, 0.12);
 }
 .gpill.dim {
@@ -2158,7 +2158,7 @@ html.embed #rndTabs [data-rt="groups"] {
                   <label class="field" id="tagValWrap" style="display: none"
                     ><span>Antal rækker</span><input type="number" id="tagVal" min="1" value="2"
                   /></label>
-                  <button class="b primary" id="btnAddTag">Gem mærke</button>
+                  <button class="b primary save" id="btnAddTag">Gem mærke</button>
                 </div>
                 <div class="memberlist" id="tagMembers"></div>
                 <div id="tagList" class="pills"></div>
@@ -2235,9 +2235,9 @@ html.embed #rndTabs [data-rt="groups"] {
               <span class="sp"></span>
               <input type="search" id="search" placeholder="🔍 Find elev" />
               <button class="b fun" id="btnRnd">🎲 Tilfældig</button>
-              <button class="b soft" id="btnBoard">📺 Tavle</button>
+              <button class="b soft show" id="btnBoard">📺 Tavle</button>
               <details class="menu">
-                <summary class="b soft" title="Hent pladsplanen som PDF eller billede">⬇️ Download</summary>
+                <summary class="b soft show" title="Hent pladsplanen som PDF eller billede">⬇️ Download</summary>
                 <div class="menu-pop left">
                   <button id="btnPdfWeek">📄 PDF – denne uge</button>
                   <button id="btnPdfAll">📚 PDF – alle uger</button>
@@ -8288,8 +8288,57 @@ $("btnExample").onclick = () => {
 const ppFind = (id, name) =>
   DB.classes.find((c) => c.id === id) ||
   (name ? DB.classes.find((c) => c.className === name) : null);
+// Mørke farver til tegningerne, når Klassehjælper kører med mørkt tema (print er altid lyst)
+const mixHex = (a, b, t) => {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  if (!/^#[0-9a-f]{6}$/i.test(a)) return a;
+  const x = p(a),
+    y = p(b);
+  return "#" + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
+};
+const THEME_DARK = {
+  room: "#23263a",
+  roomLine: "#3d4160",
+  board: "#3f5a4a",
+  window: "#4d7ea3",
+  desk: "#5b4c35",
+  deskByRow: THEME.deskByRow
+    ? THEME.deskByRow.map((c) => mixHex(c, "#23263a", 0.42))
+    : null,
+  deskLine: "#8c7652",
+  deskDash: "#7a6748",
+  seatNo: "#d8c9a6",
+  chair: "#a7a9bb",
+  name: "#f1eff8",
+  halo: "#23263a",
+  hit: "#5a2c3c",
+  hitLine: "#ff7aa3",
+  pick: "#3a3270",
+  pickLine: "#a594ff",
+  furnLabel: "#b3afc8",
+  bg3d: "#171824",
+  floor3d: "#3a3d52",
+  wall3d: "#2b2e42",
+  chair3d: "#8b8ea3",
+  legs3d: "#6c7088",
+  groups: (THEME.groups || []).map((c) => mixHex(c, "#23263a", 0.4)),
+  stats: ["#1e3a2c", "#24513a", "#5a4a1e", "#5a2f26"],
+};
+const THEME_LIGHT = Object.assign({}, THEME_SCREEN);
+let ppDark = false;
 window.PP = {
   onChange: null,
+  // Klassehjælper skifter mellem lyst og mørkt tema
+  setDark(dark) {
+    dark = !!dark;
+    if (dark === ppDark) return;
+    ppDark = dark;
+    const t = Object.assign({}, THEME_LIGHT, dark ? THEME_DARK : {});
+    Object.assign(THEME, t);
+    Object.assign(THEME_SCREEN, t);
+    const on = document.querySelector("#tabs button.on");
+    if (on) showTab(on.dataset.t);
+  },
   onEditGroups: null,
   // Klassehjælper sender grupperne fra fanen Grupper: { sets, names, title }
   setGroups(g) {

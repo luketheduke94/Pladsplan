@@ -4741,8 +4741,57 @@ $("btnExample").onclick = () => {
 const ppFind = (id, name) =>
   DB.classes.find((c) => c.id === id) ||
   (name ? DB.classes.find((c) => c.className === name) : null);
+// Mørke farver til tegningerne, når Klassehjælper kører med mørkt tema (print er altid lyst)
+const mixHex = (a, b, t) => {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  if (!/^#[0-9a-f]{6}$/i.test(a)) return a;
+  const x = p(a),
+    y = p(b);
+  return "#" + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
+};
+const THEME_DARK = {
+  room: "#23263a",
+  roomLine: "#3d4160",
+  board: "#3f5a4a",
+  window: "#4d7ea3",
+  desk: "#5b4c35",
+  deskByRow: THEME.deskByRow
+    ? THEME.deskByRow.map((c) => mixHex(c, "#23263a", 0.42))
+    : null,
+  deskLine: "#8c7652",
+  deskDash: "#7a6748",
+  seatNo: "#d8c9a6",
+  chair: "#a7a9bb",
+  name: "#f1eff8",
+  halo: "#23263a",
+  hit: "#5a2c3c",
+  hitLine: "#ff7aa3",
+  pick: "#3a3270",
+  pickLine: "#a594ff",
+  furnLabel: "#b3afc8",
+  bg3d: "#171824",
+  floor3d: "#3a3d52",
+  wall3d: "#2b2e42",
+  chair3d: "#8b8ea3",
+  legs3d: "#6c7088",
+  groups: (THEME.groups || []).map((c) => mixHex(c, "#23263a", 0.4)),
+  stats: ["#1e3a2c", "#24513a", "#5a4a1e", "#5a2f26"],
+};
+const THEME_LIGHT = Object.assign({}, THEME_SCREEN);
+let ppDark = false;
 window.PP = {
   onChange: null,
+  // Klassehjælper skifter mellem lyst og mørkt tema
+  setDark(dark) {
+    dark = !!dark;
+    if (dark === ppDark) return;
+    ppDark = dark;
+    const t = Object.assign({}, THEME_LIGHT, dark ? THEME_DARK : {});
+    Object.assign(THEME, t);
+    Object.assign(THEME_SCREEN, t);
+    const on = document.querySelector("#tabs button.on");
+    if (on) showTab(on.dataset.t);
+  },
   onEditGroups: null,
   // Klassehjælper sender grupperne fra fanen Grupper: { sets, names, title }
   setGroups(g) {
