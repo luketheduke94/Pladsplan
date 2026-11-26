@@ -5577,8 +5577,16 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.6.1";
+const KH_VERSION = "2.6.2";
 const KH_NEWS = [
+  [
+    "2.6.2",
+    "december 2026",
+    [
+      "📝 Lektionsplaner med trin (fx “Intro (10 min).”) bliver lagt ind under den rigtige uge og dag – og i dagens program får hvert trin sine minutter.",
+      "✂️ Lange celler bliver delt op i sætninger, “Lektie:” kommer under lektier, og “timen udgår” og beskeder som “BU: 8. kl. teater” bliver vist som 📌-beskeder.",
+    ],
+  ],
   [
     "2.6.1",
     "december 2026",
@@ -6276,6 +6284,8 @@ function inlineFmt(t) {
   // titler i anførselstegn står i kursiv
   h = h.replace(/“([^”<>]{2,90})”/g, "<i>“$1”</i>");
   h = h.replace(/&quot;([^&<>]{2,90})&quot;/g, "<i>&quot;$1&quot;</i>");
+  // et trin med tid først på linjen: "Intro (10 min)."
+  if (!/^<b>/.test(h)) h = h.replace(/^([^().<]{2,40}?\s*\(\d{1,3}\s*min\.?\)\.?)/i, "<b>$1</b>");
   // en kort etiket med kolon først på linjen: "1. lektion:", "Podcast:", "Mandag:"
   if (!/^<b>/.test(h))
     h = h.replace(
@@ -10325,7 +10335,9 @@ const shortTitle = (s) =>
   s
     .replace(/\s*\([^)]*\)\s*/g, " ")
     .replace(/\s{2,}/g, " ")
+    .replace(/\s+([.,;:!?])/g, "$1")
     .replace(/[:\s]+$/, "")
+    .replace(/(\p{L}{3})\.$/u, "$1")
     .trim();
 const DAY_LINE =
   /^(mandag|tirsdag|onsdag|torsdag|fredag|monday|tuesday|wednesday|thursday|friday)\b[^:]{0,30}:?$/i;
@@ -10407,13 +10419,46 @@ function richLines(it, v) {
     .split("\n")
     .map((l) =>
       l
-        .replace(/\s*\(\s*https?:\/\/[^\s)]+\s*\)/g, "")
-        .replace(URL_RX, "")
+        .replace(/\s*\(\s*https?:\/\/[^\s)]+\s*\)\s*/g, " ")
+        .replace(URL_RX, " ")
+        .replace(/ {2,}/g, " ")
         .replace(/\(\s*\)/g, "")
         .replace(/\*\*\s*\*\*|__/g, "")
         .replace(/\s+$/, ""),
     )
-    .filter((l) => l.trim() && !EMPTY.test(plainOf(l).trim()) && !/^\s*(- |\d+\. )\s*$/.test(l));
+    .filter((l) => l.trim() && !EMPTY.test(plainOf(l).trim()) && !/^\s*(- |\d+\. )\s*$/.test(l))
+    .flatMap(splitLong)
+    .filter((l) => {
+      // "Lektie: …" hører til lektierne, "Lektion 2:" er lektionens nummer
+      const t = l.trim();
+      const hw = t.match(/^\**(lektie|lektier|hjemmearbejde)\s*:\s*\**\s*(.+)$/i);
+      if (hw) {
+        it.hw.push(capFirstP(plainOf(hw[2]).trim()));
+        return false;
+      }
+      return true;
+    })
+    .map((l) => {
+      const m = l.match(/^(\s*)\**lektion\s*(\d+)\s*:?\s*\**\s*:?\s*(.+)$/i);
+      if (!m) return l;
+      if (!it.lesson) it.lesson = +m[2];
+      return m[1] + m[3];
+    });
+}
+const capFirstP = (t) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+// En lang linje (en hel celle i ét afsnit) deles ved fede etiketter ("**Lektie:**") og ved sætninger
+function splitLong(line) {
+  const ind = line.match(/^\s*(- |\d+\. )?/)[0];
+  const t = line.slice(ind.length);
+  if (plainOf(t).length <= 110) return [line];
+  const parts = t
+    .split(/\s+(?=\*\*[^*]{2,30}:\*\*)/)
+    .flatMap((x) =>
+      plainOf(x).length <= 110 ? [x] : x.split(/(?<=[^\s.]{2}[.!?])\s+(?=[A-ZÆØÅ“"])|(?<=[?!])\s+(?=\d)/),
+    )
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return parts.map((x, i) => (i ? ind.replace(/\d+\. /, "- ") : ind) + x);
 }
 // Tekst ved ugenummeret, der er en besked og ikke et emne: lærerinitialer, fravær, datoer, begivenheder
 const WEEK_NOTE_RX =
@@ -10543,7 +10588,10 @@ function tableToItems(rows, rich) {
         if (pw && pw.w) {
           it.week = pw.w;
           it.week2 = pw.w2 || null;
-          if (pw.rest && /[a-zæøå]{3}/i.test(pw.rest)) {
+          // "50 (8/12)": en dato ved ugenummeret
+          const dm = pw.rest && pw.rest.match(/^\(?\s*(\d{1,2}\s*[./]\s*\d{1,2}(?:\s*[-–]\s*\d{1,2}\s*[./]\s*\d{1,2})?)\s*\)?$/);
+          if (dm) it.date = it.date || dm[1];
+          else if (pw.rest && /[a-zæøå]{3}/i.test(pw.rest)) {
             // "JK skiferie", "konfirmation 18/4": en besked om ugen – ikke et nyt emne
             if (isWeekNote(pw.rest)) it.info = pw.rest.replace(/^[\s–—\-:]+/, "");
             else rowTopic = pw.rest;
@@ -10566,6 +10614,11 @@ function tableToItems(rows, rich) {
       } else if (k === "lesson") {
         it.lesson = parseInt(v) || null;
         if (!it.lesson) firstText = firstText || v;
+      } else if (k === "day" && v.length < 70 && /udgår|aflyst|ingen\s+(undervisning|timer?|\p{L}*fag)\b/iu.test(v)) {
+        // "Ingen kulturfag – timen udgår" er en besked, ikke en aktivitet
+        const dl = dayLabel(heads[c] || "");
+        const note = (dl ? dl.split(/[\s(]/)[0] + ": " : "") + v;
+        it.info = it.info ? it.info + " · " + note : note;
       } else if (k === "day") {
         const lbl = dayLabel(heads[c] || "");
         days.push(v);
@@ -10581,13 +10634,9 @@ function tableToItems(rows, rich) {
         if (lines.length > 1 && lines.some((l) => /^\s*(- |\d+\. )|\*\*|_/.test(l)))
           it.acts.push(lines.join("\n").replace(/^\s*- /, ""));
         else addText(it, "acts", v);
-      } else if (
-        k === "topic" &&
-        isWeekNote(v) &&
-        r.every((x, j) => j === c || !x || ["week", "date", "dateTo", "topic"].includes(map[j]))
-      ) {
-        // "Juleferie", "Skolernes motionsdag" i Tema og resten af rækken tom → en besked, ikke et emne
-        it.info = v;
+      } else if (k === "topic" && isWeekNote(v)) {
+        // "Juleferie", "BU: 8. kl. teater" i Tema/Blok → en besked om ugen, ikke et emne
+        it.info = it.info ? it.info + " · " + v : v;
       } else if (k === "topic") {
         const lines = v.split("\n");
         const first = lines[0];
@@ -10611,6 +10660,8 @@ function tableToItems(rows, rich) {
       it.acts = it.acts.filter((a) => !it._dayActs.includes(a));
       addText(it, "acts", days[0]);
     }
+    // titlen tages fra dagenes linjer (efter at lange celler er delt op)
+    const dayBodies = (it._dayActs || []).map((e) => e.split("\n").slice(1).map(plainOf).join("\n"));
     delete it._dayActs;
     it.acts = groupDays(it.acts);
     const same = (a, b) =>
@@ -10647,7 +10698,7 @@ function tableToItems(rows, rich) {
     else if (lastWeek && hasWeek && !it.lesson && !it.date) [it.week, it.week2] = lastWeek;
     if (!it.title) {
       const seen = new Set();
-      const d = days
+      const d = (dayBodies.length ? dayBodies : days)
         .map((x) => shortTitle(firstMeaningful(x.split("\n")) || x.split("\n")[0]))
         .filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
       const joined = d.join(" · ");
@@ -10812,6 +10863,41 @@ function blocksToPlan(blocks, fallbackTitle = "Nyt forløb") {
     b._items = r.items;
     b._kv = r.kv;
   });
+  // Afsnit med en lektion i detaljer ("Lektion 1 – tirsdag 8/12 (uge 50)" med en nummereret liste
+  // nedenunder): trinene bliver dagens linjer i tabellens uge, så de også kan lægges i dagens program.
+  const tItems = blocks.flatMap((b) => b._items || []);
+  if (tItems.length)
+    blocks.forEach((b, i) => {
+      if (b.type !== "h") return;
+      const m = b.text.match(/lektion\s*(\d+)/i);
+      if (!m) return;
+      const wm = b.text.match(/uge\s*(\d{1,2})/i);
+      const dm = b.text.match(/\b(mandag|tirsdag|onsdag|torsdag|fredag)\b/i);
+      const it =
+        (wm && tItems.find((x) => x.week === +wm[1])) || tItems.find((x) => x.lesson === +m[1]);
+      if (!it) return;
+      const steps = [];
+      let j = i + 1;
+      for (; j < blocks.length && blocks[j].type !== "h" && blocks[j].type !== "table"; j++) {
+        const x = blocks[j];
+        if (x.bullet) steps.push(x);
+        else if (steps.length) break; // første liste er trinene
+      }
+      if (!steps.length) return;
+      const lines = steps.map((x) => x.text.trim());
+      const day = dm ? dm[1][0].toUpperCase() + dm[1].slice(1).toLowerCase() : "";
+      const k = it.acts.findIndex((a) => {
+        const h = dayHead(a);
+        return h && (!day || h.lbl.toLowerCase().startsWith(day.toLowerCase()));
+      });
+      const entry = [(k >= 0 && dayHead(it.acts[k]).lbl) || day || "Lektion " + m[1], ...lines].join("\n");
+      if (k >= 0) it.acts[k] = entry;
+      else it.acts.push(entry);
+      if (!it.lesson) it.lesson = +m[1];
+      b._lesson = true;
+      steps.forEach((x) => (x._lesson = true));
+    });
+  blocks = blocks.filter((b) => !b._lesson);
   // "Uge 2" som linje lige over en lille tabel med ugedage: tabellens punkter får den uge.
   // Korte linjer imellem (fx "Uden KK", "Barsel JM") bliver noter til ugen.
   let marker = null,
@@ -12088,7 +12174,14 @@ function progAddPlain(t) {
   t = t.length > 300 ? t.slice(0, 297) + "…" : t;
   const k = t.toLowerCase().replace(/\s+/g, " ");
   if (progItems().some((p) => p.t.toLowerCase().replace(/\s+/g, " ") === k)) return false;
-  progItems().push({ t, min: 0, done: false });
+  // "Intro (10 min). Brainstorm …" → punktet "Intro: Brainstorm …" med 10 minutter
+  let min = 0;
+  const mm = t.match(/^([^().]{2,40}?)\s*\((\d{1,3})\s*min\.?\)\.?\s*(.*)$/i);
+  if (mm) {
+    min = +mm[2];
+    t = mm[3] ? `${mm[1]}: ${mm[3]}` : mm[1];
+  }
+  progItems().push({ t, min, done: false });
   return true;
 }
 function progToast(n, all, from = "") {
