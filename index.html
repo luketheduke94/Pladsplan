@@ -8334,6 +8334,20 @@ window.PP = {
     const c = ppFind(id);
     return c ? c.students.slice() : null;
   },
+  // Lav en plan for klassen (bruges af Klassehjælpers eksempelklasse). Svarer med en fejltekst eller "".
+  async generate(id) {
+    if (id && !this.select(id)) return "Klassen findes ikke";
+    await generate(null);
+    const w = $("genResult").querySelector(".warnbox");
+    if (w) return w.textContent;
+    showTab("vis");
+    return "";
+  },
+  // antal pladser i lokalet
+  seats(id) {
+    const c = ppFind(id) || C;
+    return buildModel(c.layout).G.n;
+  },
   // alle planlæggerens data som tekst (Klassehjælper gemmer dem i sin fil)
   dump: () => dbJson(),
   // slå gemning i browseren til eller fra; fra = data fjernes fra browseren
