@@ -652,7 +652,8 @@ const THEME_PRINT = Object.assign(
 function printSvg(wk, opt) {
   Object.assign(THEME, THEME_PRINT);
   try {
-    return svg2d(wk, opt);
+    // udskrifter viser den faste plan – ikke dagens fravær
+    return svg2d(wk, Object.assign({}, opt, { print: true }));
   } finally {
     Object.assign(THEME, THEME_SCREEN);
   }
@@ -2773,6 +2774,7 @@ function renderView() {
         ? `<div class="infobox small">Bordopstillingen er ændret siden planen blev lavet. Brug <b>Lav planen om fra en bestemt uge</b> under Uger og plan for at bruge den nye opstilling.</div>`
         : "");
   }
+  $("weekCheck").innerHTML += absentBox(wk);
   if (viewMode === "2d") $("v2d").innerHTML = svg2d(wk, { interactive: true, bad });
   if (viewMode === "list") $("vList").innerHTML = listHtml(wk, bad);
   if (viewMode === "3d") show3d(wk);
@@ -2786,6 +2788,67 @@ const GROUP_COLORS = THEME.groups;
 function groupPill(x, y, g, opt) {
   const f1 = (v) => (+v).toFixed(1);
   return `<g class="gpill" data-g="${g}"><rect x="${f1(x - 12)}" y="${f1(y - 8)}" width="24" height="16" rx="8" fill="${opt.groupColor(g)}" stroke="#2d2f3a" stroke-opacity=".35"/><text x="${f1(x)}" y="${f1(y + 4)}" text-anchor="middle" font-size="11" font-weight="800" fill="#1f2330">${g + 1}</text></g>`;
+}
+// ---------- fravær i dag ----------
+// Klassehjælper sender dagens fraværende (PP.setAbsent). Den faste plan ændres ikke:
+// elever, hvis sidekammerater alle er væk, får en midlertidig makker i dag.
+let absentNames = [];
+function isTodayWeek(wk) {
+  const t = isoWeek(new Date());
+  return !!wk && wk.y === t.y && wk.w === t.w;
+}
+function absentInfo(wk) {
+  if (!absentNames.length || !wk || !wk.seats || !isTodayWeek(wk)) return null;
+  const M = weekModel(wk),
+    G = M.G,
+    ab = new Set(absentNames),
+    name = (i) => wk.seats[i + 1] || "";
+  const nb = Array.from({ length: G.n }, () => []);
+  for (const [i, j] of M.nbPairs) {
+    nb[i].push(j);
+    nb[j].push(i);
+  }
+  const awaySeats = [];
+  const lone = [];
+  for (let i = 0; i < G.n; i++) {
+    const n = name(i);
+    if (!n) continue;
+    if (ab.has(n)) {
+      awaySeats.push(i);
+      continue;
+    }
+    const mates = nb[i].filter((j) => name(j));
+    if (mates.length && mates.every((j) => ab.has(name(j)))) lone.push(i);
+  }
+  if (!awaySeats.length) return null;
+  // par de ensomme elever med den nærmeste anden ensomme elev
+  const d2 = (a, b) => (G.pos[a].dx - G.pos[b].dx) ** 2 + (G.pos[a].dy - G.pos[b].dy) ** 2;
+  const left = lone.slice(),
+    moves = [];
+  while (left.length > 1) {
+    const a = left.shift();
+    let bi = 0;
+    left.forEach((b, k) => d2(a, b) < d2(a, left[bi]) && (bi = k));
+    const b = left.splice(bi, 1)[0];
+    // b flytter hen på en tom plads (en fraværendes) ved siden af a
+    const to = nb[a].find((j) => ab.has(name(j)));
+    moves.push({ who: name(b), from: b, to, mate: name(a), seat: a });
+  }
+  const single = left.length ? name(left[0]) : null;
+  return { away: awaySeats.map(name), awaySeats, lone: lone.map(name), moves, single };
+}
+function absentBox(wk) {
+  const A = absentInfo(wk);
+  if (!A) return "";
+  const mv = A.moves.map(
+    (m) =>
+      `<li><b>${esc(m.who)}</b> sidder i dag sammen med <b>${esc(m.mate)}</b>${m.to != null ? ` – på pladsen ved siden af (nr. ${m.to + 1})` : ""}</li>`,
+  );
+  if (A.single)
+    mv.push(`<li><b>${esc(A.single)}</b> mangler sin sidekammerat i dag – sæt eleven sammen med et par i nærheden.</li>`);
+  return `<div class="absbox"><b>🚪 Fravær i dag (${A.away.length}):</b> ${A.away.map(esc).join(", ")}. Den faste plan er ikke ændret.${
+    mv.length ? `<div class="small" style="margin-top:4px">Midlertidige makkere:</div><ul>${mv.join("")}</ul>` : ` <span class="small">Ingen står alene.</span>`
+  }</div>`;
 }
 function svg2d(wk, opt) {
   opt = opt || {};
@@ -2880,10 +2943,20 @@ function svg2d(wk, opt) {
     }
     s += `</g>`;
   });
+  const AB = opt.print ? null : absentInfo(wk);
   for (let i = 0; i < G.n; i++) {
     const p = G.pos[i],
       t = G.placed[p.t];
-    const name = wk.seats ? wk.seats[i + 1] || "" : "";
+    let name = wk.seats ? wk.seats[i + 1] || "" : "";
+    if (AB) {
+      const mv = AB.moves.find((m) => m.to === i);
+      if (AB.awaySeats.includes(i)) {
+        s += `<g class="abs-seat"><rect x="${f1(X(p.dx) - 30)}" y="${f1(Y(p.dy) - 24)}" width="60" height="48" rx="6" fill="${THEME.room}" fill-opacity=".72" stroke="${THEME.hitLine}" stroke-width="2" stroke-dasharray="4 3"><title>${esc(name)} er fraværende i dag</title></rect></g>`;
+        s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) + 28)}" text-anchor="middle" font-size="10" font-weight="700" fill="${THEME.hitLine}">${mv ? "→ " + esc(mv.who) : "fraværende"}</text>`;
+      }
+      if (AB.moves.some((m) => m.from === i))
+        s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) + 28)}" text-anchor="middle" font-size="10" font-weight="700" fill="${THEME.pickLine}">flytter i dag</text>`;
+    }
     const fs = (name.length > 11 ? 10 : name.length > 8 ? 11.5 : 13) * (opt.big ? 1.15 : 1);
     const upright = t.rot % 180 === 0 && t.depth >= 0.5;
     const dn = ` data-n="${esc(name.toLowerCase())}"`;
@@ -2957,7 +3030,13 @@ $("v2d").addEventListener("click", (e) => {
 });
 function listHtml(wk, bad) {
   bad = bad || new Set();
-  const td = (n) => (bad.has(n) ? `<span class="badname">⚠ ${esc(n)}</span>` : esc(n));
+  const away = isTodayWeek(wk) ? new Set(absentNames) : new Set();
+  const td = (n) =>
+    bad.has(n)
+      ? `<span class="badname">⚠ ${esc(n)}</span>`
+      : away.has(n)
+        ? `<s title="Fraværende i dag">${esc(n)}</s> <small>🚪</small>`
+        : esc(n);
   const rows = Object.entries(wk.seats)
     .map(([no, n]) => [n, +no])
     .sort((a, b) => a[0].localeCompare(b[0], "da"));
@@ -4781,6 +4860,13 @@ const THEME_LIGHT = Object.assign({}, THEME_SCREEN);
 let ppDark = false;
 window.PP = {
   onChange: null,
+  // Klassehjælper sender dagens fraværende for den valgte klasse
+  setAbsent(names) {
+    absentNames = (names || []).slice();
+    const on = document.querySelector("#tabs button.on");
+    if (on && on.dataset.t === "vis") renderView();
+    if (typeof renderBoard === "function" && $("board") && $("board").classList.contains("on")) renderBoard();
+  },
   // Klassehjælper skifter mellem lyst og mørkt tema
   setDark(dark) {
     dark = !!dark;

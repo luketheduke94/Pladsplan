@@ -1676,3 +1676,17 @@ html.embed #rndTabs [data-rt="groups"] {
   font-weight: 800;
   margin-right: 2px;
 }
+/* fravær i dag (fra Klassehjælper) */
+.absbox {
+  background: var(--warnBg);
+  border: 1px solid var(--warnLine);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 8px 0;
+  font-size: 13.5px;
+}
+.absbox ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
