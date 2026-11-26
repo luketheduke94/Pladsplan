@@ -9,6 +9,8 @@ Et samlet værktøj til undervisningen: dagens program, timer, brain breaks, qui
 
 **Én samlet fil til brug uden internet:** [klassehjaelper/klassehjaelper.html](klassehjaelper/klassehjaelper.html). Download den, og åbn den i Chrome eller Edge. Når der kommer en ny version, viser programmet selv en besked. Hent den nye fil og brug den i stedet for den gamle – dine data ligger ikke i filen og følger med.
 
+**Skabelon til forløbsplaner:** [klassehjaelper/Skabelon_forloebsplan.docx](klassehjaelper/Skabelon_forloebsplan.docx). Åbn den i Word eller Google Docs, udfyld den, og indlæs den under Forløb.
+
 ## Pladsplanlægger
 Laver pladsskemaer for en klasse uge for uge.
 
