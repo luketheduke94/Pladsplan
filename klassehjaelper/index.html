@@ -5577,8 +5577,16 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.6";
+const KH_VERSION = "2.6.1";
 const KH_NEWS = [
+  [
+    "2.6.1",
+    "december 2026",
+    [
+      "📋 Fra Forløb til Dagens program: hver linje bliver sit eget punkt, og intet bliver skåret af.",
+      "📄 Forløbsplan-skabelonen: lærerinitialer i sidehovedet bliver læst som forfatter, og ferier i Tema-kolonnen bliver vist som ferie og ikke som et emne.",
+    ],
+  ],
   [
     "2.6",
     "december 2026",
@@ -9081,6 +9089,14 @@ async function docxBlocks(z) {
     }
   };
   walk(body);
+  // lærerinitialer i sidehovedet (som i skabelonen), fx "JK" eller "JK / HJ"
+  for (const n of z.names.filter((x) => /^word\/header\d*\.xml$/.test(x))) {
+    const t = clean(desc(xml(await z.text(n)), "t").map((x) => x.textContent).join(" "));
+    if (t && INITIALS_RX.test(t)) {
+      out.meta = Object.assign(out.meta || {}, { authorLine: t });
+      break;
+    }
+  }
   return out;
 }
 
@@ -10401,7 +10417,7 @@ function richLines(it, v) {
 }
 // Tekst ved ugenummeret, der er en besked og ikke et emne: lærerinitialer, fravær, datoer, begivenheder
 const WEEK_NOTE_RX =
-  /(^|[^\p{L}])(ferie|skiferie|vinterferie|sommerferie|syg|sygdom|kursus|omsorgsdag|fri|fridag|konfirmation|konfirmationer|lejrskole|praktik|emneuge|temauge|projektuge|terminsprøve|terminsprøver|prøve|prøver|prøveuge|forældremøde|skole-hjem|skole-hjem-samtaler|motionsdag|julefrokost|juleklip|udflugt|ekskursion|besøg|teaterbesøg|fødselsdag|barsel|orlov|vikar|væk|fravær|fraværende|aflyst|helligdag|påskedag|pinsedag|skoledag|eksamen|udtræk|translokation|dimission|afslutning|juleafslutning|koncert|forårskoncert|fagdag|fagdage|fagdagsuge|studietur|brobygning|elevsamtale|elevsamtaler|ingen undervisning)(?![\p{L}])/iu;
+  /(^|[^\p{L}])(\p{L}*ferie|syg|sygdom|kursus|omsorgsdag|fri|fridag|konfirmation|konfirmationer|lejrskole|praktik|emneuge|temauge|projektuge|terminsprøve|terminsprøver|prøve|prøver|prøveuge|forældremøde|skole-hjem|skole-hjem-samtaler|motionsdag|julefrokost|juleklip|udflugt|ekskursion|besøg|teaterbesøg|fødselsdag|barsel|orlov|vikar|væk|fravær|fraværende|aflyst|helligdag|påskedag|pinsedag|skoledag|eksamen|udtræk|translokation|dimission|afslutning|juleafslutning|koncert|forårskoncert|fagdag|fagdage|fagdagsuge|studietur|brobygning|elevsamtale|elevsamtaler|ingen undervisning)(?![\p{L}])/iu;
 // forkortelser, der er et emne og ikke en lærer
 const NOT_INITIALS = /^(USA|EU|FN|TV|IT|AI|UK|DNA|CO2|PC|DR|NATO|WHO|UFO|ABC|SoMe)$/;
 function isWeekNote(t) {
@@ -10565,6 +10581,13 @@ function tableToItems(rows, rich) {
         if (lines.length > 1 && lines.some((l) => /^\s*(- |\d+\. )|\*\*|_/.test(l)))
           it.acts.push(lines.join("\n").replace(/^\s*- /, ""));
         else addText(it, "acts", v);
+      } else if (
+        k === "topic" &&
+        isWeekNote(v) &&
+        r.every((x, j) => j === c || !x || ["week", "date", "dateTo", "topic"].includes(map[j]))
+      ) {
+        // "Juleferie", "Skolernes motionsdag" i Tema og resten af rækken tom → en besked, ikke et emne
+        it.info = v;
       } else if (k === "topic") {
         const lines = v.split("\n");
         const first = lines[0];
@@ -11768,7 +11791,9 @@ function itemCard(it, i, c, big) {
         ? ""
         : `<div class="it-act">${flEdit ? `<button class="icon-btn xs" data-ia="up" title="Flyt op">↑</button><button class="icon-btn xs" data-ia="down" title="Flyt ned">↓</button><button class="icon-btn xs" data-ia="del" title="Slet">🗑</button>` : ""}
           ${
-            days.length > 1
+            days.length === 1
+              ? `<button class="chip-btn" data-ia="prog" data-day="0" title="Læg ${esc(days[0].d)} i dagens program">📋 Til i dag</button>`
+              : days.length > 1
               ? `<span class="day-pick"><span class="small muted">📋 Til i dag:</span>${days.map((d, k) => `<button class="chip-btn ${d.day === new Date().getDay() ? "on" : ""}" data-ia="prog" data-day="${k}" title="Læg ${esc(d.d)} i dagens program">${esc(d.d.split(/[\s(]/)[0].slice(0, 3))}</button>`).join("")}<button class="chip-btn" data-ia="prog" title="Hele ugen">Hele ugen</button></span>`
               : `<button class="chip-btn" data-ia="prog" title="Læg aktiviteterne i dagens program">📋 Til i dag</button>`
           }<button class="chip-btn" data-ia="edit">✏️ Redigér</button></div>`
@@ -11954,7 +11979,7 @@ function renderCourse() {
       !FIELD_KEYS.some((k) => items[0][k].length) &&
       !items[0].links.length;
     if (holiday || infoOnly) {
-      h += `<div class="tl-hol ${now ? "now" : ""}" id="wk-${wk}"><b>${wk ? "Uge " + wk : ""}</b><span>${/ferie|helligdag/i.test(items[0].title) && !infoOnly ? "🌴" : "📌"} ${esc(items[0].title)}</span><span class="small muted">${wk ? weekRange(wk, base) : ""}</span></div>`;
+      h += `<div class="tl-hol ${now ? "now" : ""}" id="wk-${wk}"><b>${wk ? "Uge " + wk : ""}</b><span>${/ferie|helligdag/i.test(items[0].title) ? "🌴" : "📌"} ${esc(items[0].title)}</span><span class="small muted">${wk ? weekRange(wk, base) : ""}</span></div>`;
       return;
     }
     h += `<section class="tl-wk ${now ? "now" : ""}" id="wk-${wk}" style="--gc:${col};--gs:${SOFT(col)}">
@@ -12060,7 +12085,7 @@ function dayToProgram(d) {
 function progAddPlain(t) {
   t = String(t || "").trim();
   if (!t) return false;
-  t = t.length > 90 ? t.slice(0, 87) + "…" : t;
+  t = t.length > 300 ? t.slice(0, 297) + "…" : t;
   const k = t.toLowerCase().replace(/\s+/g, " ");
   if (progItems().some((p) => p.t.toLowerCase().replace(/\s+/g, " ") === k)) return false;
   progItems().push({ t, min: 0, done: false });
@@ -12106,8 +12131,16 @@ function courseToProgram(c, items) {
   items.forEach((it) => {
     const acts = it.acts.length ? it.acts : [it.title];
     acts.forEach((a) => {
-      all++;
-      if (progAddPlain(richPlain(richParts(a).filter(Boolean).join(" · ").replace(/^\s*- /, "")))) n++;
+      // en dag eller et punkt med flere linjer: hver linje bliver sit eget punkt
+      const L = richParts(a);
+      const dh = dayHead(a);
+      const lines = (dh ? L.slice(1) : L)
+        .map((x) => richPlain(x.replace(/^\s*(- |• )/, "").trim()))
+        .filter(Boolean);
+      lines.forEach((l, j) => {
+        all++;
+        if (progAddPlain(dh && j === 0 && acts.length > 1 ? `${dh.lbl.split(/[\s(]/)[0]}: ${l}` : l)) n++;
+      });
     });
   });
   save();
@@ -13366,7 +13399,10 @@ document.addEventListener("click", (e) => {
   const [cid, iid] = b.dataset.weekprog.split("|");
   const c = cls().courses.find((x) => x.id === cid);
   const it = c && c.items.find((x) => x.id === iid);
-  const tday = it && dayEntries(it.acts).find((d) => d.day === new Date().getDay());
+  // i dag – ellers den næste dag i ugen med noget (fx tirsdag, hvis det er mandag)
+  const ds = it ? dayEntries(it.acts) : [];
+  const td = new Date().getDay();
+  const tday = ds.find((d) => d.day === td) || ds.find((d) => d.day > td) || (ds.length === 1 ? ds[0] : null);
   if (tday) dayToProgram(tday);
   else if (it) courseToProgram(c, [it]);
 });
