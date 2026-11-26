@@ -5577,8 +5577,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.6.2";
+const KH_VERSION = "2.6.3";
 const KH_NEWS = [
+  [
+    "2.6.3",
+    "december 2026",
+    [
+      "📄 Ny skabelon til forløbsplaner: Fag, mål og en tabel med Uge, Tema, dage, Lektier, Materialer og Besked. Vejledningen i skabelonen bliver ikke læst med, og trin med minutter kommer direkte i dagens program.",
+    ],
+  ],
   [
     "2.6.2",
     "december 2026",
@@ -6271,7 +6278,7 @@ function capFirst(t) {
   t = String(t || "");
   if (/^\s*https?:/i.test(t)) return t;
   const up = (s) =>
-    s.replace(/^([^\p{L}]*?)(\p{Ll})(\p{Ll}*)(?=[^\p{L}]|$)/u, (m, a, b, c) =>
+    s.replace(/^([\s*_“"'(»]*)(\p{Ll})(\p{Ll}*)(?=[^\p{L}]|$)/u, (m, a, b, c) =>
       /https?$|www$/.test(b + c) ? m : a + b.toUpperCase() + c,
     );
   t = up(t);
@@ -6285,7 +6292,7 @@ function inlineFmt(t) {
   h = h.replace(/“([^”<>]{2,90})”/g, "<i>“$1”</i>");
   h = h.replace(/&quot;([^&<>]{2,90})&quot;/g, "<i>&quot;$1&quot;</i>");
   // et trin med tid først på linjen: "Intro (10 min)."
-  if (!/^<b>/.test(h)) h = h.replace(/^([^().<]{2,40}?\s*\(\d{1,3}\s*min\.?\)\.?)/i, "<b>$1</b>");
+  if (!/^<b>/.test(h)) h = h.replace(/^([^().<]{2,40}?\s*\(\d{1,3}\s*min\.?\)[.:]?)/i, "<b>$1</b>");
   // en kort etiket med kolon først på linjen: "1. lektion:", "Podcast:", "Mandag:"
   if (!/^<b>/.test(h))
     h = h.replace(
@@ -10126,6 +10133,7 @@ const KEYS = {
   hw: /(lektie|homework|hjemmearbejde|forberedelse|prep|til næste gang)/i,
   mats: /(materiale|material|ressource|resource|bog|book|tekst(er)?$|texts?$|link|kilde|source|medie)/i,
   notes: /(note|bemærk|kommentar|comment|evaluering|evaluation|differentier|husk|obs|ekstra)/i,
+  info: /^(besked|beskeder|info|meddelelse|fravær|vikar|begivenhed(er)?)$/i,
   title: /^(titel|title|overskrift|navn)$/i,
   acts: /(aktivitet|activit|undervisning|plan|hvad|what|opgave|task|øvelse|exercise|arbejdsform|beskrivelse|description|program|indhold|content|forsøg|tekster)/i,
 };
@@ -10139,6 +10147,7 @@ const KEY_ORDER = [
   "goals",
   "hw",
   "mats",
+  "info",
   "notes",
   "title",
   "acts",
@@ -10614,6 +10623,10 @@ function tableToItems(rows, rich) {
       } else if (k === "lesson") {
         it.lesson = parseInt(v) || null;
         if (!it.lesson) firstText = firstText || v;
+      } else if (k === "info") {
+        // kolonnen "Besked": "Timen udgår", "BU: 8. kl. teater" → en 📌-besked om ugen
+        const one = v.split("\n").map((x) => x.trim()).filter(Boolean).join(" · ");
+        it.info = it.info ? it.info + " · " + one : one;
       } else if (k === "day" && v.length < 70 && /udgår|aflyst|ingen\s+(undervisning|timer?|\p{L}*fag)\b/iu.test(v)) {
         // "Ingen kulturfag – timen udgår" er en besked, ikke en aktivitet
         const dl = dayLabel(heads[c] || "");
@@ -10825,7 +10838,52 @@ function blocksToPlan(blocks, fallbackTitle = "Nyt forløb") {
     teachers: [],
     topics: [],
   };
+  // Skabelonens vejledning ("Sådan udfylder du skabelonen" og alt derunder) læses ikke
+  const gi = blocks.findIndex(
+    (b) => b.type !== "table" && /^(sådan udfylder du( skabelonen)?|vejledning til skabelonen)\b/i.test((b.text || "").trim()),
+  );
+  if (gi >= 0) blocks = blocks.slice(0, gi);
+  // pladsholdere fra skabelonen, fx "[fx Dansk]" og "[mål]", er ikke indhold
+  const PH = /\[(?:fx\s[^\]]*|[^\]\n]{1,40})\]/gi;
+  blocks.forEach((b) => {
+    if (b.type === "table") {
+      b.rows = b.rows.map((r) => r.map((c) => (c || "").replace(PH, "").trim()));
+      if (b.rich) b.rich = b.rich.map((r) => r.map((c) => (c || "").replace(PH, "").replace(/_\s*_|\*\*\s*\*\*/g, "").trim()));
+    } else if (b.text) b.text = b.text.replace(PH, "").replace(/\s{2,}/g, " ").replace(/[–-]\s*$/, "").trim();
+  });
   blocks = blocks.filter((b) => (b.type === "table" ? b.rows.length : (b.text || "").trim()));
+  // "Fag: Dansk  Klasse: 7.A  Periode: uge 49–51" → holdet foreslås ud fra faget
+  blocks.forEach((b) => {
+    if (b.type === "table" || !/\bfag\s*:/i.test(b.text || "")) return;
+    const f = b.text.match(/\bfag\s*:\s*(.+?)(?=\s+(?:klasse|periode|hold)\s*:|$)/i);
+    if (f && f[1].trim()) plan.fag = f[1].trim();
+    const k = b.text.match(/\bklasse\s*:\s*(.+?)(?=\s+(?:fag|periode|hold)\s*:|$)/i);
+    if (k && k[1].trim()) plan.klasse = k[1].trim();
+    if (/^\s*(fag|klasse|periode)\s*:/i.test(b.text)) b._meta = true;
+  });
+  blocks = blocks.filter((b) => !b._meta);
+  // "Mål – eleverne kan:" med punkter under → mål; "Fælles Mål: …" → mål; "Materialer …: …" → materialer
+  blocks.forEach((b, i) => {
+    if (b.type === "table" || b._done) return;
+    const t = b.text.trim();
+    if (/^(læringsmål|mål)\b[^:]{0,30}:$/i.test(t)) {
+      b._meta = true;
+      for (let j = i + 1; j < blocks.length && blocks[j].type !== "table" && blocks[j].bullet; j++) {
+        blocks[j].text = "Mål: " + blocks[j].text;
+        blocks[j].bullet = false;
+        blocks[j]._done = true;
+      }
+    } else if (/^fælles mål\s*:/i.test(t)) {
+      const v = t.replace(/^fælles mål\s*:\s*/i, "");
+      if (v) b.text = "Mål: Fælles Mål – " + v;
+      else b._meta = true;
+    } else if (/^materialer?\b[^:]{0,30}:/i.test(t)) {
+      const v = t.replace(/^materialer?\b[^:]{0,30}:\s*/i, "");
+      if (v) b.text = "Materialer: " + v;
+      else b._meta = true;
+    } else if (/^(materialer?\b.{0,30}|mål\b.{0,30})$/i.test(t) && !b.bullet && t.length < 40 && !/:/.test(t)) b._meta = true;
+  });
+  blocks = blocks.filter((b) => !b._meta);
   plan.author = findAuthor(blocks, meta);
   blocks = blocks.filter((b) => !b._author);
   // Titel: første overskrift øverst – ellers dokumentets titel – ellers første korte linje
@@ -10843,6 +10901,9 @@ function blocksToPlan(blocks, fallbackTitle = "Nyt forløb") {
     /^(forløbsplan|plan|årsplan|lektionsplan|untitled|dokument|document|uden titel)( \d+)?$/i.test(
       t.trim(),
     );
+  // "Forløbsplan – Julebestiariet" → "Julebestiariet"
+  if (plan.title && /^(forløbsplan|årsplan|lektionsplan)\s*[–—:-]\s*\S/i.test(plan.title))
+    plan.title = plan.title.replace(/^(forløbsplan|årsplan|lektionsplan)\s*[–—:-]\s*/i, "");
   if (!plan.title && !genericTitle(meta.title)) plan.title = meta.title;
   if (!plan.title) {
     const k = blocks.findIndex((b) => b.type !== "table");
@@ -11547,7 +11608,7 @@ const $pvHoldInit = (plan, source) =>
     ? flHoldPref
     : flHold !== "all"
       ? flHold
-      : (holdGuess(plan.title, (source && source.name) || "") || {}).id || "";
+      : (holdGuess(plan.fag || "", plan.title, (source && source.name) || "") || {}).id || "";
 // "Gem som": selvstændigt forløb, årsplan eller forløbsplan i en årsplan (for det valgte hold)
 function pvAsHtml(plan, source, hold, keep) {
   const years = cls().courses.filter((c) => c.year && (c.hold || "") === (hold || ""));
@@ -11601,7 +11662,7 @@ function showPreview(plan, source, note = "") {
         ? flHoldPref
         : flHold !== "all"
           ? flHold
-          : (holdGuess(plan.title, (source && source.name) || "") || {}).id || "",
+          : (holdGuess(plan.fag || "", plan.title, (source && source.name) || "") || {}).id || "",
     )}<input type="text" id="pvHoldNew" placeholder="Navn på det nye hold, fx Dansk" hidden style="margin-top:6px"></label></div>
     <div id="pvAsBox">${pvAsHtml(plan, source, $pvHoldInit(plan, source))}</div>
     <div class="pv-list">${plan.items
@@ -12176,7 +12237,7 @@ function progAddPlain(t) {
   if (progItems().some((p) => p.t.toLowerCase().replace(/\s+/g, " ") === k)) return false;
   // "Intro (10 min). Brainstorm …" → punktet "Intro: Brainstorm …" med 10 minutter
   let min = 0;
-  const mm = t.match(/^([^().]{2,40}?)\s*\((\d{1,3})\s*min\.?\)\.?\s*(.*)$/i);
+  const mm = t.match(/^(?:\d+\.\s+)?([^().]{2,40}?)\s*\((\d{1,3})\s*min\.?\)\s*[.:]?\s*(.*)$/i);
   if (mm) {
     min = +mm[2];
     t = mm[3] ? `${mm[1]}: ${mm[3]}` : mm[1];
