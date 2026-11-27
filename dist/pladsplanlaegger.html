@@ -1740,6 +1740,64 @@ html.embed #rndTabs [data-rt="groups"] {
 #swapTip .b.sm {
   margin-left: 6px;
 }
+/* skabeloner til opstillinger */
+#presetPop {
+  width: min(560px, 92vw);
+  max-height: 70vh;
+  overflow: auto;
+}
+.tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 6px;
+  padding: 0 8px 6px;
+}
+.tpl-cat {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.tpl {
+  display: flex;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+}
+.menu-pop .tpl button {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+.menu-pop .tpl .tpl-use {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  color: var(--deep, var(--c));
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  white-space: normal;
+}
+.menu-pop .tpl .tpl-use span {
+  color: var(--ink);
+}
+.menu-pop .tpl .tpl-new {
+  width: auto;
+  padding: 0 8px;
+  border-left: 1px solid var(--line2);
+  font-size: 12px;
+}
+.menu-pop .tpl button:hover {
+  background: var(--soft);
+}
 
 </style>
   </head>
@@ -1781,6 +1839,7 @@ html.embed #rndTabs [data-rt="groups"] {
                 <div class="pad"><input type="text" id="roomName" /></div>
                 <div class="sep"></div>
                 <button id="btnAddRoom">➕ Nyt lokale</button>
+                <button id="btnCopyRoom">⧉ Kopiér lokalet</button>
                 <div class="hint">Samme elever og regler, men egen bordopstilling og plan.</div>
                 <div class="sep"></div>
                 <button id="btnDelRoom" class="danger">🗑 Slet lokalet</button>
@@ -1917,7 +1976,7 @@ html.embed #rndTabs [data-rt="groups"] {
                 <span id="seatCount" class="chip"></span>
                 <details class="menu" id="mPreset">
                   <summary class="b soft">🗂 Opstillinger</summary>
-                  <div class="menu-pop" id="presetPop" style="min-width: 260px"></div>
+                  <div class="menu-pop" id="presetPop" style="min-width: 300px"></div>
                 </details>
                 <details class="menu drawer">
                   <summary class="b soft">⚙️ Indstillinger</summary>
@@ -3939,6 +3998,14 @@ $("btnAddRoom").onclick = () => {
   showTab("lokale");
   toast("Nyt lokale oprettet med en kopi af bordopstillingen. Ret den til, og lav en plan.");
 };
+$("btnCopyRoom").onclick = () => {
+  syncRoom();
+  checkpoint();
+  const R = C.rooms[C.room];
+  C.rooms.push({ name: R.name + " – kopi", layout: clone(R.layout), plan: R.plan ? clone(R.plan) : null });
+  switchRoom(C.rooms.length - 1);
+  toast("Lokalet er kopieret med opstilling og plan. Giv kopien et navn under ⋯.");
+};
 $("btnDelRoom").onclick = () => {
   if (C.rooms.length < 2) {
     toast("Klassen skal have mindst ét lokale.", "bad");
@@ -5350,9 +5417,166 @@ function genHorse(N) {
   }
   return cells;
 }
+// Flere færdige opstillinger. Hver laver et gitter med plads til mindst N elever.
+// "u" = vender mod tavlen, "d" = vender væk, "l"/"r" = vender mod venstre/højre. ts = elever pr. bord.
+function gridOf(H, W) {
+  return Array.from({ length: H }, () => new Array(W).fill(0));
+}
+// lægger blokke (fx grupper) ud i et gitter: bw × bh pr. blok, gap felter imellem
+function genBlocks(N, block, perRow, gapC = 1, gapR = 1) {
+  const bh = block.length,
+    bw = block[0].length,
+    per = block.flat().filter(Boolean).length,
+    nb = Math.max(1, Math.ceil(N / per)),
+    rowsB = Math.ceil(nb / perRow),
+    cols = Math.min(nb, perRow);
+  const cells = gridOf(rowsB * (bh + gapR) - gapR, cols * (bw + gapC) - gapC);
+  let k = 0;
+  for (let b = 0; b < nb; b++) {
+    const r0 = Math.floor(b / perRow) * (bh + gapR),
+      c0 = (b % perRow) * (bw + gapC);
+    block.forEach((row, dr) =>
+      row.forEach((f, dc) => {
+        if (f && k < N) {
+          cells[r0 + dr][c0 + dc] = f;
+          k++;
+        }
+      }),
+    );
+  }
+  return cells;
+}
+// rækker ud fra et mønster for én række (fx "uu.uu.uu"), evt. med en tom række imellem
+function genPattern(N, pat, blankRows) {
+  const per = pat.split("").filter((x) => x !== ".").length,
+    nr = Math.max(1, Math.ceil(N / per));
+  const cells = [];
+  let k = 0;
+  for (let r = 0; r < nr; r++) {
+    if (r && blankRows) cells.push(new Array(pat.length).fill(0));
+    cells.push(
+      pat.split("").map((x) => {
+        if (x === "." || k >= N) return 0;
+        k++;
+        return x;
+      }),
+    );
+  }
+  return cells;
+}
+function genU(N) {
+  // én stor U: bagerste række vender mod tavlen, siderne vender ind mod midten
+  const W = Math.max(8, Math.min(16, Math.ceil(N / 2.2))),
+    H = Math.max(3, Math.ceil((N - (W - 2)) / 2) + 1),
+    cells = gridOf(H, W);
+  let k = 0;
+  const put = (r, c, f) => {
+    if (k < N) {
+      cells[r][c] = f;
+      k++;
+    }
+  };
+  for (let c = 1; c < W - 1; c++) put(H - 1, c, "u");
+  for (let r = H - 1; r >= 0; r--) {
+    put(r, 0, "r");
+    put(r, W - 1, "l");
+  }
+  return cells;
+}
+function genSquare(N) {
+  // firkant: alle kan se hinanden
+  const side = Math.max(4, Math.ceil(N / 4) + 2),
+    W = side + 1,
+    H = side,
+    cells = gridOf(H, W);
+  let k = 0;
+  const put = (r, c, f) => {
+    if (k < N && !cells[r][c]) {
+      cells[r][c] = f;
+      k++;
+    }
+  };
+  for (let c = 1; c < W - 1; c++) put(0, c, "d");
+  for (let c = 1; c < W - 1; c++) put(H - 1, c, "u");
+  for (let r = 1; r < H - 1; r++) {
+    put(r, 0, "r");
+    put(r, W - 1, "l");
+  }
+  // flere elever end der er plads til rundt om: en række mere indenfor
+  for (let r = 2; r < H - 2 && k < N; r++) for (let c = 2; c < W - 2 && k < N; c++) put(r, c, "u");
+  return cells;
+}
+function genDebate(N) {
+  // to sider vender mod hinanden med en gang i midten
+  const H = Math.max(2, Math.ceil(N / 4)),
+    cells = gridOf(H, 7);
+  let k = 0;
+  for (let r = 0; r < H; r++)
+    for (const [c, f] of [
+      [0, "r"],
+      [1, "r"],
+      [5, "l"],
+      [6, "l"],
+    ])
+      if (k < N) {
+        cells[r][c] = f;
+        k++;
+      }
+  return cells;
+}
+function genConference(N) {
+  // lange borde, hvor man sidder over for hinanden
+  const len = Math.min(8, Math.max(3, Math.ceil(N / 4))),
+    nt = Math.max(1, Math.ceil(N / (2 * len))),
+    perRow = nt > 2 ? 2 : nt;
+  return genBlocks(N, [Array(len).fill("d"), Array(len).fill("u")], perRow, 2, 1);
+}
+const TEMPLATES = [
+  { id: "rows", cat: "Rækker", name: "Rækker med to gange", ts: 2, gen: genRows },
+  { id: "pairs", cat: "Rækker", name: "Toerborde", ts: 2, gen: (N) => genPattern(N, "uu.uu.uu.uu", true) },
+  { id: "threes", cat: "Rækker", name: "Treerborde", ts: 3, gen: (N) => genPattern(N, "uuu.uuu.uuu", true) },
+  { id: "aisle", cat: "Rækker", name: "Midtergang", ts: 2, gen: (N) => genPattern(N, "uuuu..uuuu", false) },
+  { id: "long", cat: "Rækker", name: "Lange rækker", ts: 4, gen: (N) => genPattern(N, "uuuuuuuu", true) },
+  { id: "groups", cat: "Grupper", name: "Grupper af fire", ts: 2, gen: genGroups },
+  { id: "g6", cat: "Grupper", name: "Grupper af seks", ts: 3, gen: (N) => genBlocks(N, [["d", "d", "d"], ["u", "u", "u"]], 3) },
+  { id: "g8", cat: "Grupper", name: "Værkstedsborde (8)", ts: 4, gen: (N) => genBlocks(N, [["d", "d", "d", "d"], ["u", "u", "u", "u"]], 2, 2) },
+  { id: "g3", cat: "Grupper", name: "Øer af tre", ts: 3, gen: (N) => genBlocks(N, [["u", "u", "u"]], 4, 1, 1) },
+  { id: "face2", cat: "Grupper", name: "Makkere over for hinanden", ts: 1, gen: (N) => genBlocks(N, [["d"], ["u"]], 7, 1, 1) },
+  { id: "u", cat: "Rundt om", name: "Stor U-form", ts: 2, gen: genU },
+  { id: "horse", cat: "Rundt om", name: "Hestesko i flere ringe", ts: 2, gen: genHorse },
+  { id: "square", cat: "Rundt om", name: "Firkant – alle ser hinanden", ts: 2, gen: genSquare },
+  { id: "conf", cat: "Rundt om", name: "Langborde", ts: 4, gen: genConference },
+  { id: "debate", cat: "Rundt om", name: "Debat – to sider", ts: 2, gen: genDebate },
+  { id: "exam", cat: "Prøve", name: "Prøveopstilling med afstand", ts: 1, gen: (N) => genPattern(N, "u.u.u.u.u.u", true) },
+  { id: "single", cat: "Prøve", name: "Enkeltborde i rækker", ts: 1, gen: (N) => genPattern(N, "u.u.u.u.u.u.u", false) },
+];
+// lille tegning af en opstilling til menuen
+function templateThumb(cells) {
+  const H = cells.length,
+    W = cells[0].length,
+    u = Math.max(3, Math.min(8, Math.floor(Math.min(96 / W, 64 / H))));
+  let s = `<svg viewBox="0 0 ${W * u + 4} ${H * u + 10}" width="${W * u + 4}" height="${H * u + 10}" aria-hidden="true"><rect x="${(W * u) / 2 - 10}" y="0" width="24" height="3" rx="1.5" fill="currentColor" opacity=".45"/>`;
+  cells.forEach((row, r) =>
+    row.forEach((f, c) => {
+      if (!f) return;
+      s += `<rect x="${2 + c * u + 0.5}" y="${8 + r * u + 0.5}" width="${u - 1}" height="${u - 1}" rx="1" fill="currentColor"/>`;
+    }),
+  );
+  return s + `</svg>`;
+}
 function renderPresetPop() {
   const N = C.students.length || 24;
-  let h = `<div class="hint">Færdige opstillinger til ${N} elever</div><button data-b="rows">Rækker</button><button data-b="groups">Grupper af fire</button><button data-b="horse">Hestesko</button><button data-b="example">Eksempel: 3 rækker med to gange</button>`;
+  let h = `<div class="hint">Færdige opstillinger til ${N} elever – klik for at bruge i dette lokale, ➕ for et nyt lokale</div>`;
+  let cat = "";
+  h += `<div class="tpl-grid">`;
+  TEMPLATES.forEach((t) => {
+    if (t.cat !== cat) {
+      cat = t.cat;
+      h += `<div class="tpl-cat">${esc(cat)}</div>`;
+    }
+    h += `<div class="tpl"><button class="tpl-use" data-b="${t.id}" title="Brug ${esc(t.name)} i dette lokale">${templateThumb(t.gen(N))}<span>${esc(t.name)}</span></button><button class="tpl-new" data-nb="${t.id}" title="Læg ${esc(t.name)} i et nyt lokale">➕</button></div>`;
+  });
+  h += `</div><button data-b="example">Eksempel: 3 rækker med to gange</button>`;
   if (C.presets.length)
     h +=
       `<div class="sep"></div><div class="hint">Dine gemte opstillinger</div>` +
@@ -5364,6 +5588,11 @@ function renderPresetPop() {
         .join("");
   h += `<div class="sep"></div><div class="hint">Gem den nuværende opstilling</div><div style="padding:0 8px 6px;display:flex;gap:6px"><input type="text" id="presetName" placeholder="Navn" style="flex:1;min-width:0"><button id="btnSavePreset" class="b" style="width:auto">Gem</button></div>`;
   $("presetPop").innerHTML = h;
+}
+function templateLayout(id, N) {
+  const t = TEMPLATES.find((x) => x.id === id);
+  const cells = t.gen(N);
+  return Object.assign(presetLayout(), { windows: C.layout.windows }, { rows: cells.length, cols: cells[0].length, cells, tableSize: t.ts, mode: "grid", free: null });
 }
 $("presetPop").addEventListener("click", (e) => {
   const b = e.target.closest("button");
@@ -5388,26 +5617,25 @@ $("presetPop").addEventListener("click", (e) => {
     renderPresetPop();
     return;
   }
-  checkpoint();
   const N = C.students.length || 24;
+  if (b.dataset.nb) {
+    // ny skabelon i et nyt lokale, fx "Klasselokale – prøve"
+    const t = TEMPLATES.find((x) => x.id === b.dataset.nb);
+    checkpoint();
+    C.rooms.push({ name: `${C.rooms[C.room].name} – ${t.name.toLowerCase()}`, layout: templateLayout(t.id, N), plan: null });
+    switchRoom(C.rooms.length - 1);
+    $("presetPop").closest("details").open = false;
+    toast(`Nyt lokale med ${t.name.toLowerCase()}. Skift mellem lokalerne oppe til højre.`);
+    return;
+  }
+  checkpoint();
   const keep = { windows: C.layout.windows };
   if (b.dataset.p !== undefined) C.layout = clone(C.presets[+b.dataset.p].layout);
   else if (b.dataset.b === "example") C.layout = Object.assign(presetLayout(), keep);
-  else {
-    const cells =
-      b.dataset.b === "rows" ? genRows(N) : b.dataset.b === "groups" ? genGroups(N) : genHorse(N);
-    C.layout = Object.assign(presetLayout(), keep, {
-      rows: cells.length,
-      cols: cells[0].length,
-      cells,
-    });
-  }
+  else C.layout = templateLayout(b.dataset.b, N);
   selT = selO = -1;
   layoutChanged();
-  toast(
-    "Opstillingen er skiftet. Uger, der allerede har en plan, beholder deres gamle opstilling.",
-    "info",
-  );
+  toast("Opstillingen er skiftet. Uger, der allerede har en plan, beholder deres gamle opstilling.", "info");
 });
 function resizeGrid(rows, cols) {
   const L = C.layout;
