@@ -2066,6 +2066,9 @@ function renderRules() {
   $("rRotate").checked = R.rotate;
   ["avA", "avB", "tgA", "tgB", "plName"].forEach((id) => fillSelect($(id)));
   const known = (n) => C.students.includes(n);
+  // skal/bør: klik for at skifte
+  const st = (p, k, i) =>
+    `<button class="strength ${isWeak(p) ? "weak" : ""}" data-sk="${k}" data-si="${i}" title="${isWeak(p) ? "Bør: brydes kun, hvis det er nødvendigt. Klik for at gøre den til en skal-regel." : "Skal: må aldrig brydes. Klik for at gøre den til en bør-regel."}">${isWeak(p) ? "bør" : "skal"}</button>`;
   const flag = (...ns) =>
     ns.some((n) => !known(n))
       ? ` <span class="small" style="color:var(--warn)">(navnet findes ikke)</span>`
@@ -2074,25 +2077,26 @@ function renderRules() {
     R.avoid
       .map(
         (p, i) =>
-          `<span class="pill">${esc(p.a)} – ${esc(p.b)} <span class="muted small">(${p.level === "close" ? "ikke tæt på" : "ikke ved siden af"})</span>${flag(p.a, p.b)}<button data-i="${i}" data-k="avoid" title="Fjern">×</button></span>`,
+          `<span class="pill">${st(p, "avoid", i)}${esc(p.a)} – ${esc(p.b)} <span class="muted small">(${p.level === "close" ? "ikke tæt på" : "ikke ved siden af"})</span>${flag(p.a, p.b)}<button data-i="${i}" data-k="avoid" title="Fjern">×</button></span>`,
       )
       .join("") || `<span class="empty">Ingen endnu.</span>`;
   $("togetherList").innerHTML =
     R.together
       .map(
         (p, i) =>
-          `<span class="pill">${esc(p.a)} + ${esc(p.b)}${flag(p.a, p.b)}<button data-i="${i}" data-k="together" title="Fjern">×</button></span>`,
+          `<span class="pill">${st(p, "together", i)}${esc(p.a)} + ${esc(p.b)}${flag(p.a, p.b)}<button data-i="${i}" data-k="together" title="Fjern">×</button></span>`,
       )
       .join("") || `<span class="empty">Ingen endnu.</span>`;
   $("placeList").innerHTML =
     R.place
       .map(
         (p, i) =>
-          `<span class="pill">${esc(p.name)}: ${p.type === "front" ? "forreste " + p.val + " række" + (p.val > 1 ? "r" : "") : p.type === "board" ? "tæt på tavlen (" + p.val + " nærmeste)" : "fast plads " + p.val}${flag(p.name)}<button data-i="${i}" data-k="place" title="Fjern">×</button></span>`,
+          `<span class="pill">${st(p, "place", i)}${esc(p.name)}: ${p.type === "front" ? "forreste " + p.val + " række" + (p.val > 1 ? "r" : "") : p.type === "board" ? "tæt på tavlen (" + p.val + " nærmeste)" : "fast plads " + p.val}${flag(p.name)}<button data-i="${i}" data-k="place" title="Fjern">×</button></span>`,
       )
       .join("") || `<span class="empty">Ingen endnu.</span>`;
   renderTagEditor();
   renderMix();
+  if ($("ruleCheck")) $("ruleCheck").innerHTML = ruleCheckHtml();
 }
 function renderTagEditor() {
   const t = editingTag >= 0 ? C.tags[editingTag] : null;
@@ -2123,7 +2127,7 @@ function renderTagEditor() {
     C.tags
       .map(
         (t, i) =>
-          `<span class="pill" style="${i === editingTag ? "outline:2px solid var(--accent)" : ""}"><a href="#" data-e="${i}" style="color:inherit">${esc(t.name)} <span class="muted small">(${t.members.length} elever, ${ruleTxt(t)})</span></a><button data-i="${i}" data-k="tags" title="Fjern">×</button></span>`,
+          `<span class="pill" style="${i === editingTag ? "outline:2px solid var(--accent)" : ""}">${t.rule && t.rule !== "none" ? `<button class="strength ${isWeak(t) ? "weak" : ""}" data-sk="tags" data-si="${i}" title="Skal eller bør – klik for at skifte">${isWeak(t) ? "bør" : "skal"}</button>` : ""}<a href="#" data-e="${i}" style="color:inherit">${esc(t.name)} <span class="muted small">(${t.members.length} elever, ${ruleTxt(t)})</span></a><button data-i="${i}" data-k="tags" title="Fjern">×</button></span>`,
       )
       .join("") || `<span class="empty">Ingen mærker endnu.</span>`;
 }
@@ -2163,6 +2167,16 @@ $("btnAddTag").onclick = () => {
 };
 ["avoidList", "togetherList", "placeList", "tagList"].forEach((id) =>
   $(id).addEventListener("click", (e) => {
+    const sb = e.target.closest("button[data-sk]");
+    if (sb) {
+      checkpoint();
+      const list = sb.dataset.sk === "tags" ? C.tags : C.rules[sb.dataset.sk];
+      const r = list[+sb.dataset.si];
+      if (isWeak(r)) delete r.s;
+      else r.s = "bør";
+      persist();
+      return renderRules();
+    }
     const b = e.target.closest("button[data-k]");
     if (!b) return;
     checkpoint();
@@ -2448,23 +2462,26 @@ function buildModel(L) {
   for (const p of R.avoid) {
     if (!(p.a in idx) || !(p.b in idx)) continue;
     const k = key(idx[p.a], idx[p.b]);
-    if (p.level === "close") avoidClose[k] = 1;
-    else avoidSide[k] = 1;
+    // 1 = skal (hård regel), 2 = bør (blød regel)
+    if (p.level === "close") avoidClose[k] = isWeak(p) ? 2 : 1;
+    else avoidSide[k] = isWeak(p) ? 2 : 1;
   }
   const together = [];
   for (const p of R.together) {
     if (p.a in idx && p.b in idx) {
-      together.push([idx[p.a], idx[p.b]]);
+      together.push([idx[p.a], idx[p.b], isWeak(p)]);
       tog[key(idx[p.a], idx[p.b])] = 1;
     }
   }
   const fixed = {},
+    fixedSoft = {},
     front = {};
   for (const p of R.place) {
     if (!(p.name in idx)) continue;
-    if (p.type === "fixed" && p.val >= 1 && p.val <= G.n) fixed[idx[p.name]] = p.val - 1;
+    // en "bør"-plads låser ikke eleven i løseren – den trækker bare i den retning
+    if (p.type === "fixed" && p.val >= 1 && p.val <= G.n) (isWeak(p) ? fixedSoft : fixed)[idx[p.name]] = p.val - 1;
     else if (p.type === "front")
-      front[idx[p.name]] = { v: p.val, why: "skal sidde i de forreste " + p.val + " række(r)" };
+      front[idx[p.name]] = { v: p.val, weak: isWeak(p), why: (isWeak(p) ? "bør" : "skal") + " sidde i de forreste " + p.val + " række(r)" };
   }
   const tagName = {};
   for (const t of C.tags) {
@@ -2473,7 +2490,7 @@ function buildModel(L) {
       for (let i = 0; i < ms.length; i++)
         for (let j = i + 1; j < ms.length; j++) {
           const k = key(ms[i], ms[j]);
-          tagClose[k] = 1;
+          tagClose[k] = isWeak(t) ? 2 : 1;
           tagName[k] = t.name;
         }
     if (t.rule === "front")
@@ -2481,7 +2498,8 @@ function buildModel(L) {
         if (!front[a] || front[a].v > t.val)
           front[a] = {
             v: t.val,
-            why: `har mærket "${t.name}" og skal sidde i de forreste ${t.val} rækker`,
+            weak: isWeak(t),
+            why: `har mærket "${t.name}" og ${isWeak(t) ? "bør" : "skal"} sidde i de forreste ${t.val} rækker`,
           };
       }
   }
@@ -2497,7 +2515,8 @@ function buildModel(L) {
     if (p.type === "board" && p.name in idx)
       nearBoard[idx[p.name]] = {
         v: p.val,
-        why: `skal sidde tæt på tavlen (en af de ${p.val} nærmeste pladser)`,
+        weak: isWeak(p),
+        why: `${isWeak(p) ? "bør" : "skal"} sidde tæt på tavlen (en af de ${p.val} nærmeste pladser)`,
       };
   for (const t of C.tags)
     if (t.rule === "board")
@@ -2505,7 +2524,8 @@ function buildModel(L) {
         if (n in idx && (!nearBoard[idx[n]] || nearBoard[idx[n]].v > t.val))
           nearBoard[idx[n]] = {
             v: t.val,
-            why: `har mærket "${t.name}" og skal sidde tæt på tavlen (en af de ${t.val} nærmeste pladser)`,
+            weak: isWeak(t),
+            why: `har mærket "${t.name}" og ${isWeak(t) ? "bør" : "skal"} sidde tæt på tavlen (en af de ${t.val} nærmeste pladser)`,
           };
   const gender = new Int8Array(N);
   if (R.mix)
@@ -2526,6 +2546,7 @@ function buildModel(L) {
     tagName,
     together,
     fixed,
+    fixedSoft,
     front,
     nbPairs,
     togSame,
@@ -2534,41 +2555,45 @@ function buildModel(L) {
     gender,
   };
 }
+// Regler kan være "skal" (hårde: må ikke brydes) eller "bør" (bløde: brydes kun, hvis det er nødvendigt)
+const isWeak = (r) => !!r && r.s === "bør";
+const WEAK_COST = 600; // under prisen for et hårdt regelbrud (1000), men over almindelige ønsker
 function evaluate(M, p, ctx, detail) {
   const { G, N, key } = M;
   const seatOf = new Int32Array(N).fill(-1);
   for (let s = 0; s < p.length; s++) if (p[s] >= 0) seatOf[p[s]] = s;
   let hard = 0,
     soft = 0;
-  const msgs = detail ? [] : null;
+  const msgs = detail ? [] : null,
+    weakMsgs = detail ? [] : null;
+  // et regelbrud: hårdt eller blødt
+  const brk = (weak, m) => {
+    if (weak) {
+      soft += WEAK_COST;
+      if (weakMsgs) weakMsgs.push(m);
+    } else {
+      hard++;
+      if (msgs) msgs.push(m);
+    }
+  };
   const nm = (i) => M.names[i];
   for (const [i, j] of G.close) {
     const a = p[i],
       b = p[j];
     if (a < 0 || b < 0) continue;
     const k = key(a, b);
-    if (M.avoidClose[k]) {
-      hard++;
-      if (msgs) msgs.push(`${nm(a)} og ${nm(b)} sidder for tæt (plads ${i + 1} og ${j + 1})`);
-    }
-    if (M.tagClose[k]) {
-      hard++;
-      if (msgs)
-        msgs.push(
-          `${nm(a)} og ${nm(b)} har begge mærket "${M.tagName[k]}" og sidder tæt (plads ${i + 1} og ${j + 1})`,
-        );
-    }
+    if (M.avoidClose[k]) brk(M.avoidClose[k] === 2, detail && `${nm(a)} og ${nm(b)} sidder for tæt (plads ${i + 1} og ${j + 1})`);
+    if (M.tagClose[k])
+      brk(M.tagClose[k] === 2, detail && `${nm(a)} og ${nm(b)} har begge mærket "${M.tagName[k]}" og sidder tæt (plads ${i + 1} og ${j + 1})`);
   }
   for (const [i, j] of G.side) {
     const a = p[i],
       b = p[j];
     if (a < 0 || b < 0) continue;
-    if (M.avoidSide[key(a, b)]) {
-      hard++;
-      if (msgs) msgs.push(`${nm(a)} og ${nm(b)} sidder ved siden af hinanden`);
-    }
+    const v = M.avoidSide[key(a, b)];
+    if (v) brk(v === 2, detail && `${nm(a)} og ${nm(b)} sidder ved siden af hinanden`);
   }
-  for (const [a, b] of M.together) {
+  for (const [a, b, weak] of M.together) {
     const sa = seatOf[a],
       sb = seatOf[b];
     let ok = false;
@@ -2577,38 +2602,26 @@ function evaluate(M, p, ctx, detail) {
         ? G.tableOf[sa] === G.tableOf[sb]
         : G.side.some(([i, j]) => (i === sa && j === sb) || (i === sb && j === sa));
     }
-    if (!ok) {
-      hard++;
-      if (msgs) msgs.push(`${nm(a)} og ${nm(b)} skal sidde sammen`);
-    }
+    if (!ok) brk(weak, detail && `${nm(a)} og ${nm(b)} ${weak ? "bør" : "skal"} sidde sammen`);
   }
   for (const a in M.front) {
     const s = seatOf[a];
-    if (s >= 0 && G.rowIdx[s] > M.front[a].v) {
-      hard++;
-      if (msgs) msgs.push(`${nm(a)} ${M.front[a].why}`);
-    }
+    if (s >= 0 && G.rowIdx[s] > M.front[a].v) brk(M.front[a].weak, detail && `${nm(a)} ${M.front[a].why}`);
   }
   for (const a in M.nearBoard) {
     const s = seatOf[a];
-    if (s >= 0 && M.boardRank[s] >= M.nearBoard[a].v) {
-      hard++;
-      if (msgs) msgs.push(`${nm(a)} ${M.nearBoard[a].why}`);
-    }
+    if (s >= 0 && M.boardRank[s] >= M.nearBoard[a].v) brk(M.nearBoard[a].weak, detail && `${nm(a)} ${M.nearBoard[a].why}`);
   }
   for (const a in M.fixed) {
-    if (seatOf[a] !== M.fixed[a]) {
-      hard++;
-      if (msgs) msgs.push(`${nm(a)} skal have plads ${M.fixed[a] + 1}`);
-    }
+    if (seatOf[a] !== M.fixed[a]) brk(false, detail && `${nm(a)} skal have plads ${M.fixed[a] + 1}`);
+  }
+  for (const a in M.fixedSoft || {}) {
+    if (seatOf[a] !== M.fixedSoft[a]) brk(true, detail && `${nm(a)} bør have plads ${M.fixedSoft[a] + 1}`);
   }
   if (ctx.lastSeat && C.rules.newSeat)
     for (let a = 0; a < N; a++) {
       if (M.fixed[a] !== undefined) continue;
-      if (seatOf[a] >= 0 && seatOf[a] === ctx.lastSeat[a]) {
-        hard++;
-        if (msgs) msgs.push(`${nm(a)} har samme plads som ugen før`);
-      }
+      if (seatOf[a] >= 0 && seatOf[a] === ctx.lastSeat[a]) brk(false, detail && `${nm(a)} har samme plads som ugen før`);
     }
   for (const [i, j] of M.nbPairs) {
     const a = p[i],
@@ -2619,12 +2632,8 @@ function evaluate(M, p, ctx, detail) {
     // drenge og piger blandet: sidekammerater af samme køn koster (blød regel)
     if (M.gender[a] && M.gender[a] === M.gender[b]) soft += 260;
     if (C.rules.newNb && ctx.blocked && ctx.blocked.has(k)) {
-      hard++;
       const ago = ctx.blocked.get(k);
-      if (msgs)
-        msgs.push(
-          `${nm(a)} og ${nm(b)} sad også ved siden af hinanden ${ago === 1 ? "ugen før" : "for " + ago + " uger siden"}`,
-        );
+      brk(false, detail && `${nm(a)} og ${nm(b)} sad også ved siden af hinanden ${ago === 1 ? "ugen før" : "for " + ago + " uger siden"}`);
     }
     if (C.rules.spread) {
       const h = ctx.hist[k] || 0;
@@ -2644,7 +2653,7 @@ function evaluate(M, p, ctx, detail) {
       }
     }
   }
-  return { hard, soft, msgs };
+  return { hard, soft, msgs, weakMsgs };
 }
 function weekModel(wk) {
   return buildModel(wk.layout || C.layout);
@@ -2782,6 +2791,7 @@ async function generate(fromKey) {
     return fail(`Der er ${M.G.n} pladser til ${names.length} elever. Tilføj pladser under Lokale.`);
   const wl = weekList().filter((x) => fromKey == null || wkKey(x.y, x.w) >= fromKey);
   if (!wl.length) return fail("Der er ingen uger i perioden.");
+  const conflicts = ruleCheck();
   checkpoint();
   generating = true;
   $("btnGen").disabled = true;
@@ -2812,9 +2822,9 @@ async function generate(fromKey) {
     fromKey == null
       ? `${wl.length} uger`
       : `${wl.length} uger fra ${weekLabel(wl[0].y, wl[0].w)} (${kept.length} tidligere uger er uændrede)`;
-  $("genResult").innerHTML = problems.length
+  $("genResult").innerHTML = (conflicts.length ? ruleCheckHtml() : "") + (problems.length
     ? `<div class="warnbox">Planen er lavet for ${what}, men i uge ${problems.join(", ")} kunne ikke alle regler overholdes. Se detaljerne under Se plan. Prøv at lave planen igen, eller løsn en regel.</div>`
-    : `<div class="okbox">Planen er klar: ${what}, og alle regler er overholdt. <button class="b" id="goView">Se planen</button></div>`;
+    : `<div class="okbox">Planen er klar: ${what}, og alle regler er overholdt. <button class="b" id="goView">Se planen</button></div>`);
   const g = $("goView");
   if (g) g.onclick = () => showTab("vis");
   $("weekSel").innerHTML = "";
@@ -2890,6 +2900,77 @@ function weekViolations(i) {
     M = weekModel(wk);
   return evaluate(M, planToArr(M, wk), ctxFrom(P.slice(0, i)), true).msgs;
 }
+// ---------- regeltjek: kan reglerne overholdes samtidig? ----------
+// Finder modsigelser, før planen laves. Kun "skal"-regler kan gøre en plan umulig.
+function ruleCheck() {
+  const out = [];
+  const M = buildModel(C.layout),
+    G = M.G,
+    nm = (i) => M.names[i];
+  if (!M.N) return out;
+  if (G.n < M.N) out.push(`Der er ${G.n} pladser til ${M.N} elever.`);
+  // forreste rækker
+  const fr = Object.entries(M.front).filter(([, f]) => !f.weak);
+  [...new Set(fr.map(([, f]) => f.v))].forEach((v) => {
+    const need = fr.filter(([, f]) => f.v <= v).map(([a]) => nm(a));
+    const have = G.rowIdx.filter((r) => r <= v).length;
+    if (need.length > have)
+      out.push(`${need.length} elever skal sidde ${v > 1 ? `i de forreste ${v} rækker` : "på forreste række"}, men der er kun ${have} pladser dér (${need.join(", ")}).`);
+  });
+  // tæt på tavlen
+  const nb = Object.entries(M.nearBoard).filter(([, f]) => !f.weak);
+  [...new Set(nb.map(([, f]) => f.v))].forEach((v) => {
+    const need = nb.filter(([, f]) => f.v <= v).map(([a]) => nm(a));
+    if (need.length > Math.min(v, G.n))
+      out.push(`${need.length} elever skal have en af de ${v} pladser nærmest tavlen (${need.join(", ")}).`);
+  });
+  // faste pladser
+  const bySeat = {};
+  (C.rules.place || [])
+    .filter((p) => p.type === "fixed" && !isWeak(p) && C.students.includes(p.name))
+    .forEach((p) => {
+      if (p.val > G.n) out.push(`${p.name} skal have plads ${p.val}, men lokalet har kun ${G.n} pladser.`);
+      (bySeat[p.val] = bySeat[p.val] || []).push(p.name);
+    });
+  Object.entries(bySeat).forEach(([v, ns]) => ns.length > 1 && out.push(`${ns.join(" og ")} er begge låst til plads ${v}.`));
+  for (const a in M.fixed) {
+    const f = M.front[a];
+    if (f && !f.weak && G.rowIdx[M.fixed[a]] > f.v) out.push(`${nm(a)} er låst til plads ${M.fixed[a] + 1}, men ${f.why}.`);
+  }
+  // sammen og ikke sammen
+  const pk = (a, b) => [a, b].sort().join("|");
+  const tog = new Map((C.rules.together || []).filter((p) => !isWeak(p)).map((p) => [pk(p.a, p.b), p]));
+  (C.rules.avoid || [])
+    .filter((p) => !isWeak(p) && tog.has(pk(p.a, p.b)))
+    .forEach((p) => out.push(`${p.a} og ${p.b} skal både sidde sammen og ikke sidde sammen.`));
+  // for mange "sammen med"
+  const maxMates = M.togSame ? Math.max(...G.tables.map((t) => t.length)) - 1 : 2;
+  const deg = {};
+  M.together.filter(([, , w]) => !w).forEach(([a, b]) => ((deg[a] = (deg[a] || 0) + 1), (deg[b] = (deg[b] || 0) + 1)));
+  Object.entries(deg).forEach(([a, d]) => d > maxMates && out.push(`${nm(a)} skal sidde sammen med ${d} elever, men kan højst have ${maxMates} ved sit bord.`));
+  // mærker, der skal spredes
+  (C.tags || [])
+    .filter((t) => t.rule === "spread" && !isWeak(t))
+    .forEach((t) => {
+      const n = t.members.filter((x) => C.students.includes(x)).length;
+      if (n > G.tables.length) out.push(`${n} elever med mærket "${t.name}" skal spredes, men der er kun ${G.tables.length} borde.`);
+    });
+  return out;
+}
+function ruleCheckHtml() {
+  const c = ruleCheck();
+  return c.length
+    ? `<div class="warnbox"><b>🧩 Regeltjek – disse regler kan ikke overholdes samtidig:</b><ul style="margin:6px 0 0;padding-left:20px">${c.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><div class="small" style="margin-top:6px">Ret reglerne, eller gør en af dem til en <b>bør</b>-regel (klik på "skal").</div></div>`
+    : C.students.length
+      ? `<div class="okbox small">🧩 Regeltjek: reglerne kan overholdes samtidig.</div>`
+      : "";
+}
+function weekWeak(i) {
+  const P = planWeeks(),
+    wk = P[i],
+    M = weekModel(wk);
+  return evaluate(M, planToArr(M, wk), ctxFrom(P.slice(0, i)), true).weakMsgs;
+}
 // Hvilke elever nævnes i beskederne om brudte regler? (længste navne først, så "Anna" ikke tager "Anna B")
 function badNamesFrom(msgs) {
   const names = C.students.slice().sort((a, b) => b.length - a.length);
@@ -2924,6 +3005,7 @@ function renderView() {
   show("v2d", has && viewMode === "2d");
   show("swapTip", has && viewMode === "2d");
   if (has && viewMode === "2d") renderSwapTip();
+  if (typeof renderSeatCard === "function") renderSeatCard();
   show("v3d", has && viewMode === "3d");
   show("vList", has && viewMode === "list");
   show("vGroups", has && viewMode === "groups");
@@ -2940,6 +3022,10 @@ function renderView() {
       (v.length
         ? `<div class="warnbox"><b>Regler der ikke er overholdt i denne uge:</b> <span class="small">(eleverne er markeret med rødt)</span><br>${v.map((x) => markBad(x, bad)).join("<br>")}</div>`
         : `<div class="okbox small">Alle regler er overholdt i denne uge.</div>`) +
+      ((w) =>
+        w.length
+          ? `<div class="infobox small"><b>"Bør"-regler, der ikke kunne opfyldes i denne uge:</b> ${w.map(esc).join(" · ")}</div>`
+          : "")(weekWeak(curIdx())) +
       (changed && curIdx() === planWeeks().length - 1
         ? `<div class="infobox small">Bordopstillingen er ændret siden planen blev lavet. Brug <b>Lav planen om fra en bestemt uge</b> under Uger og plan for at bruge den nye opstilling.</div>`
         : "");
@@ -3342,18 +3428,80 @@ $("swapTip").addEventListener("click", (e) => {
   selSeat = +b.dataset.lock;
   renderView();
 });
-function renderSwapTip() {
-  const wk = curWeekObj();
-  const n = wk && selSeat !== null ? wk.seats[selSeat + 1] : null;
-  if (!n) {
-    const L = (C.rules.place || []).filter((p) => p.type === "fixed").length;
-    $("swapTip").innerHTML = `Træk en elev hen på en anden plads – eller klik på to pladser for at bytte dem. Klik på en elev for at låse den til sin plads.${L ? ` <span class="chip">🔒 ${L} låst</span>` : ""}`;
-    return;
+// ---------- elevkort: hvorfor sidder eleven her? ----------
+function seatCardHtml(si) {
+  const P = planWeeks(),
+    ci = curIdx(),
+    wk = P[ci];
+  const n = wk && wk.seats[si + 1];
+  if (!n) return "";
+  const M = weekModel(wk),
+    p = planToArr(M, wk);
+  const nameOf = (s) => wk.seats[s + 1];
+  const mates = M.nbPairs.filter(([a, b]) => a === si || b === si).map(([a, b]) => nameOf(a === si ? b : a)).filter(Boolean);
+  const R = C.rules;
+  const rules = [];
+  (R.place || []).filter((x) => x.name === n).forEach((x) =>
+    rules.push(x.type === "fixed" ? `🔒 Fast plads ${x.val}` : x.type === "front" ? `⬆️ Skal sidde i de forreste ${x.val} række${x.val > 1 ? "r" : ""}` : `📋 Tæt på tavlen (${x.val} nærmeste)`),
+  );
+  (R.avoid || []).filter((x) => x.a === n || x.b === n).forEach((x) =>
+    rules.push(`🚫 Ikke ${x.level === "close" ? "tæt på" : "ved siden af"} ${esc(x.a === n ? x.b : x.a)}`),
+  );
+  (R.together || []).filter((x) => x.a === n || x.b === n).forEach((x) => rules.push(`🤝 Sammen med ${esc(x.a === n ? x.b : x.a)}`));
+  (C.tags || []).filter((t) => (t.members || []).includes(n)).forEach((t) =>
+    rules.push(`🏷 ${esc(t.name)}${t.rule === "spread" ? " (spredes)" : t.rule === "front" ? " (forrest)" : ""}`),
+  );
+  // regelbrud, der handler om eleven
+  const msgs = weekViolations(ci).filter((m) => (" " + m + " ").includes(" " + n + " ") || m.startsWith(n + " "));
+  // de sidste uger: plads og sidekammerater
+  const hist = [];
+  for (let k = ci - 1; k >= 0 && hist.length < 4; k--) {
+    const w = P[k];
+    const s2 = Object.entries(w.seats).find(([, x]) => x === n);
+    if (!s2) continue;
+    const M2 = weekModel(w);
+    const i2 = +s2[0] - 1;
+    const m2 = M2.nbPairs.filter(([a, b]) => a === i2 || b === i2).map(([a, b]) => w.seats[(a === i2 ? b : a) + 1]).filter(Boolean);
+    hist.push(`<li><b>Uge ${w.w}:</b> plads ${i2 + 1}${m2.length ? " ved " + m2.map(esc).join(" og ") : ""}</li>`);
   }
-  const locked = lockedSeatOf(n) === selSeat;
-  $("swapTip").innerHTML = locked
-    ? `<b>${esc(n)}</b> er låst til plads ${selSeat + 1} og bliver siddende, når planen laves om. <button class="b soft sm" data-lock="${selSeat}">🔓 Lås op</button>`
-    : `<b>${esc(n)}</b> er valgt – klik på en anden plads for at bytte. <button class="b soft sm" data-lock="${selSeat}">🔒 Lås ${esc(n)} til plads ${selSeat + 1}</button> <span class="small">(gælder, når planen laves igen)</span>`;
+  const tog = (R.together || []).filter((x) => x.a === n || x.b === n).map((x) => (x.a === n ? x.b : x.a));
+  const togNow = mates.filter((m) => tog.includes(m));
+  const again = mates.filter((m) => !tog.includes(m) && hist.some((h) => h.includes(" " + esc(m))));
+  const locked = lockedSeatOf(n) === si;
+  return `<div class="sc-head"><b>${esc(n)}</b><span class="chip">Plads ${si + 1}</span>${locked ? `<span class="chip">🔒 låst</span>` : ""}<span class="sp"></span>
+      <button class="b soft sm" data-lock="${si}">${locked ? "🔓 Lås op" : "🔒 Lås til pladsen"}</button><button class="icon-btn sm" data-sc="close" title="Luk">×</button></div>
+    <div class="sc-grid">
+      <div><div class="sc-h">Sidder ved</div>${mates.length ? mates.map((m) => `<span class="chip">${esc(m)}</span>`).join(" ") : `<span class="muted small">Ingen sidekammerat</span>`}</div>
+      <div><div class="sc-h">Regler og mærker</div>${rules.length ? `<ul class="sc-l">${rules.map((r) => `<li>${r}</li>`).join("")}</ul>` : `<span class="muted small">Ingen regler for ${esc(n)}</span>`}</div>
+      <div><div class="sc-h">Hvorfor her?</div>${
+        msgs.length
+          ? `<ul class="sc-l bad">${msgs.map((m) => `<li>⚠ ${esc(m)}</li>`).join("")}</ul>`
+          : `<span class="small">✅ Alle regler for ${esc(n)} er overholdt.${locked ? " Eleven er låst til pladsen." : (R.place || []).some((x) => x.name === n && x.type === "front") ? " Pladsen er forrest, som reglen siger." : ""}${togNow.length ? ` Sidder ved ${togNow.map(esc).join(" og ")}, som reglen siger.` : ""} Planen giver nye sidekammerater fra uge til uge${again.length ? ` – men ${again.map(esc).join(" og ")} har siddet ved ${esc(n)} for nylig` : ""}.</span>`
+      }</div>
+      <div><div class="sc-h">De sidste uger</div>${hist.length ? `<ul class="sc-l">${hist.join("")}</ul>` : `<span class="muted small">Første uge i planen</span>`}</div>
+    </div>
+    <div class="small muted" style="margin-top:6px">${viewMode === "2d" ? "Klik på en anden plads for at bytte, eller træk eleven derhen." : "Klik på en anden elev for at se dens kort."}</div>`;
+}
+function renderSeatCard() {
+  const el = $("seatCard");
+  if (!el) return;
+  const html = selSeat !== null && (viewMode === "2d" || viewMode === "3d") ? seatCardHtml(selSeat) : "";
+  el.hidden = !html;
+  el.innerHTML = html;
+}
+$("seatCard").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lock],[data-sc]");
+  if (!b) return;
+  if (b.dataset.sc === "close") selSeat = null;
+  else {
+    toggleLock(+b.dataset.lock);
+    selSeat = +b.dataset.lock;
+  }
+  renderView();
+});
+function renderSwapTip() {
+  const L = (C.rules.place || []).filter((p) => p.type === "fixed").length;
+  $("swapTip").innerHTML = `Træk en elev hen på en anden plads – eller klik på to pladser for at bytte dem. Klik på en elev for at se elevkortet og låse eleven.${L ? ` <span class="chip">🔒 ${L} låst</span>` : ""}`;
 }
 function listHtml(wk, bad) {
   bad = bad || new Set();
@@ -3531,6 +3679,7 @@ const STAT_TABS = [
   ["over", "📊 Oversigt"],
   ["trip", "🧭 Elevens rejse"],
   ["heat", "🔥 Varmekort"],
+  ["pairs", "🤝 Makkerskema"],
 ];
 $("vStats").addEventListener("click", (e) => {
   const t = e.target.closest("[data-st]");
@@ -3599,7 +3748,9 @@ function renderStats() {
       ? statTrip(D)
       : statTab === "heat"
         ? statHeat(D)
-        : null;
+        : statTab === "pairs"
+          ? statPairs(D)
+          : null;
   if (body === null) return renderStatsOverview(tabs);
   $("vStats").innerHTML = tabs + body;
 }
@@ -3669,6 +3820,80 @@ $("vStats").addEventListener("click", (e) => {
     }, 700);
   }
 });
+// Makkerskema: hvem har siddet ved siden af hvem, og hvem har aldrig gjort det.
+let pairsWho = "";
+function statPairs(D) {
+  const { names, N, cnt } = D;
+  if (pairsWho && D.idx[pairsWho] === undefined) pairsWho = "";
+  const shade = (v) => (v ? THEME.stats[Math.min(v, 4) - 1] : "");
+  let total = 0,
+    never = 0;
+  const nev = names.map(() => []);
+  for (let a = 0; a < N; a++)
+    for (let b = a + 1; b < N; b++) {
+      total++;
+      if (!cnt[a][b]) (never++, nev[a].push(names[b]), nev[b].push(names[a]));
+    }
+  const opts = [`<option value="">Alle elever</option>`]
+    .concat(
+      names
+        .slice()
+        .sort((x, y) => x.localeCompare(y, "da"))
+        .map((nm) => `<option${nm === pairsWho ? " selected" : ""}>${esc(nm)}</option>`),
+    )
+    .join("");
+  let h = `<div class="row" style="margin-bottom:10px"><label class="small strong">Fremhæv <select id="pairsWhoSel">${opts}</select></label>
+    <span class="chip">🤝 ${total - never} af ${total} par har siddet sammen</span><span class="chip">🚫 ${never} par aldrig</span><span class="chip">📅 ${D.P.length} uger</span></div>`;
+  if (pairsWho) {
+    const a = D.idx[pairsWho];
+    const often = names
+      .map((m, b) => [m, cnt[a][b]])
+      .filter(([, v], b) => b !== a && v > 0)
+      .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "da"));
+    h += `<div class="pairs-who"><b>${esc(pairsWho)}</b> har siddet ved ${often.length} af ${N - 1} klassekammerater.
+      <div class="small" style="margin-top:4px">${often.length ? "Oftest: " + often.slice(0, 5).map(([m, v]) => `${esc(m)} (${v} ${v === 1 ? "uge" : "uger"})`).join(", ") : "Har ikke siddet ved nogen endnu."}</div>
+      <div class="small" style="margin-top:4px">Aldrig: ${nev[a].length ? nev[a].map((m) => `<a href="#" data-pw="${esc(m)}">${esc(m)}</a>`).join(", ") : "ingen – har siddet ved alle 🎉"}</div></div>`;
+  }
+  h += `<p class="help">Tallet viser, hvor mange uger to elever har siddet ved siden af hinanden. Tomme felter: aldrig. Klik på et navn for at fremhæve eleven.</p>`;
+  h += `<div class="row small muted" style="margin-bottom:6px">Antal uger: ${[1, 2, 3, 4].map((v) => `<span style="display:inline-flex;align-items:center;gap:3px"><i style="width:16px;height:12px;border-radius:3px;background:${shade(v)};display:inline-block"></i>${v === 4 ? "4+" : v}</span>`).join(" ")} <span style="display:inline-flex;align-items:center;gap:3px"><i style="width:16px;height:12px;border-radius:3px;border:1px solid var(--line,#ddd);display:inline-block"></i>aldrig</span></div>`;
+  const wi = pairsWho ? D.idx[pairsWho] : -1;
+  h += `<div class="matrix${wi >= 0 ? " has-pick" : ""}"><table><thead><tr><th class="rn"></th>${names.map((n, b) => `<th${b === wi ? ' class="pick"' : ""}><div><a href="#" data-pw="${esc(n)}">${esc(n)}</a></div></th>`).join("")}</tr></thead><tbody>`;
+  names.forEach((n, a) => {
+    h +=
+      `<tr${a === wi ? ' class="pick"' : ""}><th class="rn"><a href="#" data-pw="${esc(n)}">${esc(n)}</a></th>` +
+      names
+        .map((m, b) =>
+          a === b
+            ? `<td class="self"></td>`
+            : `<td${b === wi ? ' class="pick"' : ""} style="background:${shade(cnt[a][b])}" title="${esc(n)} og ${esc(m)}: ${cnt[a][b] ? cnt[a][b] + (cnt[a][b] === 1 ? " uge" : " uger") : "aldrig"}">${cnt[a][b] || ""}</td>`,
+        )
+        .join("") +
+      `</tr>`;
+  });
+  h += `</tbody></table></div>`;
+  const order = names.map((n, a) => a).sort((x, y) => nev[y].length - nev[x].length || names[x].localeCompare(names[y], "da"));
+  h += `<h3 style="margin-top:18px">Aldrig siddet sammen</h3>`;
+  h += never
+    ? `<p class="help">Eleverne med flest klassekammerater, de endnu ikke har siddet ved, står øverst. Brug listen, hvis du vil sætte nye par sammen, fx med en "sammen med"-regel.</p><table class="list pairs-never"><tr><th>Elev</th><th>Antal</th><th>Har aldrig siddet ved</th></tr>${order
+        .filter((a) => nev[a].length)
+        .map((a) => `<tr><td><a href="#" data-pw="${esc(names[a])}">${esc(names[a])}</a></td><td>${nev[a].length}</td><td class="small">${nev[a].map(esc).join(", ")}</td></tr>`)
+        .join("")}</table>`
+    : `<p class="help">Alle elever har siddet ved siden af hinanden mindst én gang. 🎉</p>`;
+  return h;
+}
+$("vStats").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-pw]");
+  if (!a) return;
+  e.preventDefault();
+  pairsWho = pairsWho === a.dataset.pw ? "" : a.dataset.pw;
+  renderStats();
+});
+$("vStats").addEventListener("change", (e) => {
+  if (e.target.id === "pairsWhoSel") {
+    pairsWho = e.target.value;
+    renderStats();
+  }
+});
 // Varmekort: hvor mange forskellige elever har haft hver plads.
 function statHeat(D) {
   const G = geometry(C.layout),
@@ -3735,21 +3960,7 @@ function renderStatsOverview(tabs) {
   names.forEach((n, a) => {
     h += `<tr><td>${esc(n)}</td><td>${distinct[a]}</td><td>${front[a]}</td><td>${back[a]}</td>${C.layout.windows !== "none" ? `<td>${win[a]}</td>` : ""}</tr>`;
   });
-  h += `</table></div><h3 style="margin-top:18px">Hvem har siddet ved siden af hvem</h3><p class="help">Tallet viser, hvor mange uger to elever har siddet ved siden af hinanden. Tomme felter: aldrig.</p><div class="matrix"><table><thead><tr><th class="rn"></th>${names.map((n) => `<th><div>${esc(n)}</div></th>`).join("")}</tr></thead><tbody>`;
-  const shade = (v) => (v === 0 ? "" : THEME.stats[Math.min(v, 4) - 1]);
-  names.forEach((n, a) => {
-    h +=
-      `<tr><th class="rn">${esc(n)}</th>` +
-      names
-        .map((m, b) =>
-          a === b
-            ? `<td style="background:#f3f1ec"></td>`
-            : `<td style="background:${shade(cnt[a][b])}" title="${esc(n)} og ${esc(m)}: ${cnt[a][b]} uger">${cnt[a][b] || ""}</td>`,
-        )
-        .join("") +
-      `</tr>`;
-  });
-  h += `</tbody></table></div>`;
+  h += `</table></div><p class="help" style="margin-top:14px">Se hvem der har siddet ved siden af hvem i <button class="b show" data-st="pairs">🤝 Makkerskema</button></p>`;
   $("vStats").innerHTML = tabs + h;
 }
 
@@ -4655,7 +4866,7 @@ function show3d(wk) {
   T3.resize();
   T3.labels.forEach((sp, i) => {
     const name = wk.seats[i + 1] || "";
-    const hit = !!(search && name.toLowerCase().includes(search));
+    const hit = !!(search && name.toLowerCase().includes(search)) || selSeat === i;
     const m = sp.material;
     if (m.map) m.map.dispose();
     m.map = labelTex(i + 1, name, hit);
@@ -4663,6 +4874,28 @@ function show3d(wk) {
     T3.hls[i].visible = hit;
   });
 }
+// klik på en elev i 3D åbner elevkortet (et træk drejer stadig rummet)
+(() => {
+  let down = null;
+  $("v3d").addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
+  $("v3d").addEventListener("pointerup", (e) => {
+    if (!down || !T3 || typeof THREE === "undefined") return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    down = null;
+    if (moved > 6) return;
+    const cv = T3.renderer.domElement.getBoundingClientRect();
+    const v = new THREE.Vector2(((e.clientX - cv.left) / cv.width) * 2 - 1, -((e.clientY - cv.top) / cv.height) * 2 + 1);
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(v, T3.cam);
+    const hits = rc.intersectObjects(T3.labels.filter(Boolean));
+    const wk = curWeekObj();
+    if (!hits.length || !wk) return;
+    const i = T3.labels.indexOf(hits[0].object);
+    if (i < 0 || !wk.seats[i + 1]) return;
+    selSeat = selSeat === i ? null : i;
+    renderView();
+  });
+})();
 
 // ================= save / load =================
 $("btnSave").onclick = () => {
