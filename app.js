@@ -5478,7 +5478,7 @@ function show3d(wk) {
     if (m.map) m.map.dispose();
     m.map = labelTex(i + 1, name, hit);
     m.needsUpdate = true;
-    sp.visible = !!name || !prev;
+    sp.visible = !!name;
     T3.hls[i].visible = hit;
   });
   if (changed && anim3dOn) {
