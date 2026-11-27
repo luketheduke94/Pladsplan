@@ -1687,3 +1687,44 @@ html.embed #rndTabs [data-rt="groups"] {
   margin: 4px 0 0;
   padding-left: 20px;
 }
+/* træk og slip i 2D */
+#v2d .hit {
+  touch-action: none;
+}
+#v2d.dragging .hit.dz-ok {
+  fill: rgba(34, 197, 94, 0.22);
+  stroke: #16a34a;
+  stroke-width: 2;
+}
+#v2d.dragging .hit.dz-bad {
+  fill: rgba(229, 72, 77, 0.18);
+  stroke: #e5484d;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+#v2d.dragging .hit.dz-over {
+  stroke-width: 4;
+}
+#v2d.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  transform: translate(-50%, -120%);
+  background: var(--fill, var(--c, #6d5dfc));
+  color: #fff;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+  font-size: 14px;
+}
+#swapTip {
+  margin-top: 8px;
+}
+#swapTip .b.sm {
+  margin-left: 6px;
+}

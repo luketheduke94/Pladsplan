@@ -1699,6 +1699,47 @@ html.embed #rndTabs [data-rt="groups"] {
   margin: 4px 0 0;
   padding-left: 20px;
 }
+/* træk og slip i 2D */
+#v2d .hit {
+  touch-action: none;
+}
+#v2d.dragging .hit.dz-ok {
+  fill: rgba(34, 197, 94, 0.22);
+  stroke: #16a34a;
+  stroke-width: 2;
+}
+#v2d.dragging .hit.dz-bad {
+  fill: rgba(229, 72, 77, 0.18);
+  stroke: #e5484d;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+#v2d.dragging .hit.dz-over {
+  stroke-width: 4;
+}
+#v2d.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  transform: translate(-50%, -120%);
+  background: var(--fill, var(--c, #6d5dfc));
+  color: #fff;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+  font-size: 14px;
+}
+#swapTip {
+  margin-top: 8px;
+}
+#swapTip .b.sm {
+  margin-left: 6px;
+}
 
 </style>
   </head>
@@ -6312,6 +6353,7 @@ function renderView() {
   const show = (id, on) => ($(id).style.display = on ? "block" : "none");
   show("v2d", has && viewMode === "2d");
   show("swapTip", has && viewMode === "2d");
+  if (has && viewMode === "2d") renderSwapTip();
   show("v3d", has && viewMode === "3d");
   show("vList", has && viewMode === "list");
   show("vGroups", has && viewMode === "groups");
@@ -6535,6 +6577,8 @@ function svg2d(wk, opt) {
       if (name)
         s += `<text${dn} x="${f1(X(mx))}" y="${f1(Y(my) + 12)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${THEME.name}" stroke="${THEME.halo}" stroke-width="4" paint-order="stroke">${esc(name)}</text>`;
     }
+    if (opt.interactive && name && lockedSeatOf(name) === i)
+      s += `<text class="lockmark" x="${f1(X(p.dx) + 22)}" y="${f1(Y(p.dy) - 12)}" text-anchor="middle" font-size="13"><title>${esc(name)} er låst til plads ${i + 1}</title>🔒</text>`;
     if (opt.interactive) {
       const mx = (p.dx + p.px) / 2,
         my = (p.dy + p.py) / 2;
@@ -6564,7 +6608,68 @@ function svg2d(wk, opt) {
   }
   return s + `</svg>`;
 }
+// ---------- byt pladser: klik på to pladser eller træk en elev ----------
+// En elev kan låses til en plads. Låsen er en regel ("Fast plads nr."), så den gælder,
+// når planen laves igen – og eleven kan ikke trækkes væk fra pladsen.
+function lockedSeatOf(name) {
+  const r = (C.rules.place || []).find((p) => p.type === "fixed" && p.name === name);
+  return r ? r.val - 1 : null;
+}
+function toggleLock(seat) {
+  const wk = curWeekObj();
+  const n = wk && wk.seats[seat + 1];
+  if (!n) return;
+  checkpoint();
+  if (lockedSeatOf(n) === seat) C.rules.place = C.rules.place.filter((p) => p.name !== n);
+  else {
+    // én plads-regel pr. elev, og ingen anden elev må være låst til samme plads
+    C.rules.place = C.rules.place.filter((p) => p.name !== n && !(p.type === "fixed" && p.val === seat + 1));
+    C.rules.place.push({ name: n, type: "fixed", val: seat + 1 });
+  }
+  persist();
+  renderView();
+}
+function swapSeats(a, b) {
+  const wk = curWeekObj();
+  const x = wk.seats[a + 1],
+    y = wk.seats[b + 1];
+  checkpoint();
+  if (y === undefined) delete wk.seats[a + 1];
+  else wk.seats[a + 1] = y;
+  if (x === undefined) delete wk.seats[b + 1];
+  else wk.seats[b + 1] = x;
+  persist();
+}
+// Kan to pladser byttes? Låste elever må ikke flytte. Ellers: bliver der flere regelbrud?
+function swapVerdicts(from) {
+  const P = planWeeks(),
+    i = curIdx(),
+    wk = P[i],
+    M = weekModel(wk),
+    p = planToArr(M, wk),
+    ctx = ctxFrom(P.slice(0, i));
+  const base = evaluate(M, p, ctx).hard;
+  const nameAt = (s) => wk.seats[s + 1];
+  const out = {};
+  for (let t = 0; t < M.G.n; t++) {
+    if (t === from) continue;
+    const a = nameAt(from),
+      b = nameAt(t);
+    if ((a && lockedSeatOf(a) === from) || (b && lockedSeatOf(b) === t)) {
+      out[t] = "lock";
+      continue;
+    }
+    [p[from], p[t]] = [p[t], p[from]];
+    const h = evaluate(M, p, ctx).hard;
+    [p[from], p[t]] = [p[t], p[from]];
+    out[t] = h <= base ? "ok" : "bad";
+  }
+  return out;
+}
+let dragJustEnded = false;
 $("v2d").addEventListener("click", (e) => {
+  if (dragJustEnded) return;
+  if (e.target.closest("[data-lock]")) return;
   const r = e.target.closest(".hit");
   if (!r) return;
   const i = +r.dataset.s;
@@ -6573,19 +6678,113 @@ $("v2d").addEventListener("click", (e) => {
   } else if (selSeat === i) {
     selSeat = null;
   } else {
-    checkpoint();
     const wk = curWeekObj();
     const a = wk.seats[selSeat + 1],
       b = wk.seats[i + 1];
-    if (b === undefined) delete wk.seats[selSeat + 1];
-    else wk.seats[selSeat + 1] = b;
-    if (a === undefined) delete wk.seats[i + 1];
-    else wk.seats[i + 1] = a;
+    if ((a && lockedSeatOf(a) === selSeat) || (b && lockedSeatOf(b) === i)) {
+      toast("En låst elev kan ikke flyttes. Lås eleven op først.", "warn");
+      selSeat = null;
+      return renderView();
+    }
+    swapSeats(selSeat, i);
     selSeat = null;
-    persist();
   }
   renderView();
 });
+// træk og slip (mus, pen og finger)
+(() => {
+  let drag = null;
+  const host = $("v2d");
+  const hitAt = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    return el && el.closest && el.closest("#v2d .hit");
+  };
+  const paint = (V, over) =>
+    host.querySelectorAll(".hit").forEach((h) => {
+      const t = +h.dataset.s;
+      const v = V[t];
+      h.classList.toggle("dz-ok", v === "ok");
+      h.classList.toggle("dz-bad", v === "bad" || v === "lock");
+      h.classList.toggle("dz-over", over === t);
+    });
+  host.addEventListener("pointerdown", (e) => {
+    const r = e.target.closest(".hit");
+    if (!r || e.button > 0) return;
+    const s = +r.dataset.s;
+    const wk = curWeekObj();
+    if (!wk || !wk.seats[s + 1]) return;
+    drag = { s, x: e.clientX, y: e.clientY, on: false, id: e.pointerId, name: wk.seats[s + 1] };
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+      if (lockedSeatOf(drag.name) === drag.s) {
+        toast(`${drag.name} er låst til plads ${drag.s + 1}.`, "warn");
+        drag = null;
+        return;
+      }
+      drag.on = true;
+      drag.V = swapVerdicts(drag.s);
+      drag.ghost = document.createElement("div");
+      drag.ghost.className = "drag-ghost";
+      drag.ghost.textContent = drag.name;
+      document.body.appendChild(drag.ghost);
+      host.classList.add("dragging");
+    }
+    e.preventDefault();
+    drag.ghost.style.left = e.clientX + "px";
+    drag.ghost.style.top = e.clientY + "px";
+    const h = hitAt(e.clientX, e.clientY);
+    drag.over = h ? +h.dataset.s : null;
+    paint(drag.V, drag.over);
+  });
+  const end = (e) => {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const d = drag;
+    drag = null;
+    if (!d.on) return;
+    d.ghost.remove();
+    host.classList.remove("dragging");
+    paint({}, null);
+    dragJustEnded = true;
+    setTimeout(() => (dragJustEnded = false), 50);
+    if (e && e.type === "pointercancel") return;
+    const t = d.over;
+    if (t == null || t === d.s) return;
+    if (d.V[t] === "lock") {
+      toast("En låst elev kan ikke flyttes. Lås eleven op først.", "warn");
+      return;
+    }
+    swapSeats(d.s, t);
+    selSeat = null;
+    renderView();
+    if (d.V[t] === "bad") toast("Byttet – men nu bliver en regel brudt (se den røde markering).", "warn");
+  };
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+})();
+// låse-knappen under planen
+$("swapTip").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lock]");
+  if (!b) return;
+  toggleLock(+b.dataset.lock);
+  selSeat = +b.dataset.lock;
+  renderView();
+});
+function renderSwapTip() {
+  const wk = curWeekObj();
+  const n = wk && selSeat !== null ? wk.seats[selSeat + 1] : null;
+  if (!n) {
+    const L = (C.rules.place || []).filter((p) => p.type === "fixed").length;
+    $("swapTip").innerHTML = `Træk en elev hen på en anden plads – eller klik på to pladser for at bytte dem. Klik på en elev for at låse den til sin plads.${L ? ` <span class="chip">🔒 ${L} låst</span>` : ""}`;
+    return;
+  }
+  const locked = lockedSeatOf(n) === selSeat;
+  $("swapTip").innerHTML = locked
+    ? `<b>${esc(n)}</b> er låst til plads ${selSeat + 1} og bliver siddende, når planen laves om. <button class="b soft sm" data-lock="${selSeat}">🔓 Lås op</button>`
+    : `<b>${esc(n)}</b> er valgt – klik på en anden plads for at bytte. <button class="b soft sm" data-lock="${selSeat}">🔒 Lås ${esc(n)} til plads ${selSeat + 1}</button> <span class="small">(gælder, når planen laves igen)</span>`;
+}
 function listHtml(wk, bad) {
   bad = bad || new Set();
   const away = isTodayWeek(wk) ? new Set(absentNames) : new Set();
