@@ -1494,7 +1494,7 @@ table.list th {
   white-space: nowrap;
 }
 
-/* Statistik: rejse, varmekort og venskabsnet */
+/* Statistik: rejse og varmekort */
 .statSvg {
   overflow-x: auto;
   border-radius: 18px;
@@ -1504,9 +1504,6 @@ table.list th {
   min-width: 720px;
   height: auto;
   display: block;
-}
-.statSvg.net > svg {
-  min-width: 520px;
 }
 .statTabs {
   flex-wrap: wrap;

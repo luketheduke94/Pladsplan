@@ -3199,13 +3199,11 @@ function renderGroups(wk) {
 
 // ---------- stats ----------
 let statTab = "over",
-  statWho = null,
-  netSel = null;
+  statWho = null;
 const STAT_TABS = [
   ["over", "📊 Oversigt"],
   ["trip", "🧭 Elevens rejse"],
   ["heat", "🔥 Varmekort"],
-  ["net", "🕸 Venskabsnet"],
 ];
 $("vStats").addEventListener("click", (e) => {
   const t = e.target.closest("[data-st]");
@@ -3218,11 +3216,6 @@ $("vStats").addEventListener("click", (e) => {
     e.preventDefault();
     statWho = w.dataset.who;
     tripUpto = null;
-    return renderStats();
-  }
-  const n = e.target.closest("[data-node]");
-  if (n) {
-    netSel = netSel === n.dataset.node ? null : n.dataset.node;
     return renderStats();
   }
 });
@@ -3279,9 +3272,7 @@ function renderStats() {
       ? statTrip(D)
       : statTab === "heat"
         ? statHeat(D)
-        : statTab === "net"
-          ? statNet(D)
-          : null;
+        : null;
   if (body === null) return renderStatsOverview(tabs);
   $("vStats").innerHTML = tabs + body;
 }
@@ -3374,72 +3365,6 @@ function statHeat(D) {
   h += `<div class="statSvg">${svg2d({ layout: C.layout, seats }, { deskFill: THEME.statDim || "#eeebf3", seatFill: (si) => col(distinct[si]) })}</div>`;
   h += `<div class="row small muted" style="margin-top:8px">Færre <span style="display:inline-flex;gap:2px">${HEAT.map((c) => `<i style="width:26px;height:12px;border-radius:3px;background:${c};display:inline-block"></i>`).join("")}</span> Flere</div>`;
   return h;
-}
-// Venskabsnet: eleverne i en cirkel, med en streg mellem dem der har siddet ved siden af hinanden.
-function statNet(D) {
-  const { names, N, cnt } = D;
-  const order = names.map((n, i) => i).sort((x, y) => names[x].localeCompare(names[y], "da"));
-  const S = 760,
-    c = S / 2,
-    R = S / 2 - 120;
-  const pos = [];
-  order.forEach((a, k) => {
-    const ang = (k / N) * Math.PI * 2 - Math.PI / 2;
-    pos[a] = [c + R * Math.cos(ang), c + R * Math.sin(ang), ang];
-  });
-  const sel = netSel !== null && D.idx[netSel] !== undefined ? D.idx[netSel] : null;
-  const PAL = THEME.groups;
-  const f1 = (v) => Math.round(v * 10) / 10;
-  let maxW = 1;
-  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) maxW = Math.max(maxW, cnt[a][b]);
-  let s = `<svg viewBox="0 0 ${S} ${S}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,system-ui,sans-serif" style="max-width:760px;width:100%;display:block;margin:auto">`;
-  let edges = 0;
-  for (let a = 0; a < N; a++)
-    for (let b = a + 1; b < N; b++) {
-      const w = cnt[a][b];
-      if (!w) continue;
-      edges++;
-      const on = sel === null || sel === a || sel === b;
-      const [x1, y1] = pos[a],
-        [x2, y2] = pos[b];
-      const colr =
-        sel !== null && on ? PAL[(sel === a ? b : a) % PAL.length] : THEME.netLine || "#b9b0d6";
-      // buet streg via midten giver et pænere net
-      s += `<path d="M${f1(x1)},${f1(y1)} Q${f1(((x1 + x2) / 2) * 0.6 + c * 0.4)},${f1(((y1 + y2) / 2) * 0.6 + c * 0.4)} ${f1(x2)},${f1(y2)}" fill="none" stroke="${colr}" stroke-width="${f1(1 + (w / maxW) * (sel !== null && on ? 5 : 3))}" opacity="${sel === null ? 0.35 : on ? 0.95 : 0.06}" stroke-linecap="round"/>`;
-    }
-  order.forEach((a, k) => {
-    const [x, y, ang] = pos[a];
-    const deg = (ang * 180) / Math.PI,
-      flip = Math.cos(ang) < 0;
-    const isSel = sel === a,
-      isNb = sel !== null && cnt[sel][a] > 0;
-    const dim = sel !== null && !isSel && !isNb;
-    const fill = PAL[a % PAL.length];
-    s += `<g data-node="${esc(names[a])}" style="cursor:pointer" opacity="${dim ? 0.35 : 1}">`;
-    s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${isSel ? 13 : 9}" fill="${fill}" stroke="${isSel ? THEME.pickLine : "#fff"}" stroke-width="${isSel ? 3 : 2}"/>`;
-    const tx = x + Math.cos(ang) * 18,
-      ty = y + Math.sin(ang) * 18;
-    s += `<text x="${f1(tx)}" y="${f1(ty)}" font-size="${isSel ? 15 : 13}" font-weight="${isSel || isNb ? 800 : 600}" fill="${THEME.netText || "#3a3550"}" dominant-baseline="middle" text-anchor="${flip ? "end" : "start"}" transform="rotate(${f1(flip ? deg + 180 : deg)} ${f1(tx)} ${f1(ty)})">${esc(names[a])}</text>`;
-    s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="16" fill="transparent"/></g>`;
-  });
-  s += `</svg>`;
-  const total = (N * (N - 1)) / 2;
-  let info;
-  if (sel === null) {
-    info = `<p class="help">${edges} af ${total} mulige par (${Math.round((edges / Math.max(1, total)) * 100)} %) har siddet ved siden af hinanden mindst én gang. Tykke streger betyder flere uger sammen. <b>Klik på en elev</b> for at se elevens forbindelser.</p>`;
-  } else {
-    const met = [],
-      never = [];
-    names.forEach((n, b) => {
-      if (b === sel) return;
-      (cnt[sel][b] ? met : never).push(b);
-    });
-    met.sort((x, y) => cnt[sel][y] - cnt[sel][x]);
-    info = `<div class="row" style="margin-bottom:6px"><b>${esc(names[sel])}</b><span class="chip">🤝 ${met.length} af ${N - 1}</span><button class="b ghost" data-node="${esc(names[sel])}">Vis alle</button></div>
-      <p class="small"><b>Har siddet ved:</b> ${met.map((b) => `${esc(names[b])}${cnt[sel][b] > 1 ? ` <span class="muted">(${cnt[sel][b]})</span>` : ""}`).join(", ") || "–"}</p>
-      <p class="small"><b>Endnu ikke:</b> ${never.map((b) => esc(names[b])).join(", ") || "Alle! 🎉"}</p>`;
-  }
-  return info + `<div class="statSvg net">${s}</div>`;
 }
 function renderStatsOverview(tabs) {
   const P = planWeeks(),
