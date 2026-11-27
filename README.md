@@ -5,7 +5,7 @@ Gratis værktøjer til lærere.
 ## Klassehjælper
 Et samlet værktøj til undervisningen: dagens program, timer, brain breaks, quiz, ugens dukse, grupper, forløbsplaner og årsplaner – med hele Pladsplanlæggeren indbygget.
 
-**Åbn Klassehjælper:** https://luketheduke94.github.io/Pladsplan/klassehjaelper/
+**Klassehjælper (hent til din computer):** https://luketheduke94.github.io/Pladsplan/kh/
 
 **Én samlet fil til brug uden internet:** [klassehjaelper/klassehjaelper.html](klassehjaelper/klassehjaelper.html). Download den, og åbn den i Chrome eller Edge. Når der kommer en ny version, viser programmet selv en besked. Hent den nye fil og brug den i stedet for den gamle – dine data ligger ikke i filen og følger med.
 
