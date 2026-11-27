@@ -9207,6 +9207,14 @@ window.PP = {
     showTab("vis");
     return "";
   },
+  // pladsplanen for ugen med en bestemt dato (til vikarsedlen) – som lys, udskrivbar SVG
+  planSvg(dkey) {
+    const d = dkey ? new Date(dkey + "T12:00:00") : new Date();
+    const { y, w } = isoWeekOf(d);
+    const wk = planWeeks().find((p) => p.w === w && (!p.y || p.y === y));
+    if (!wk) return null;
+    return { svg: printSvg(wk, {}), title: weekLabel(wk.y, wk.w) };
+  },
   // antal pladser i lokalet
   seats(id) {
     const c = ppFind(id) || C;
