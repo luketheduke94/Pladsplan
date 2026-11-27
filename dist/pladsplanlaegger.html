@@ -1905,6 +1905,75 @@ button.strength.weak,
   background: var(--c, #6c5ce7);
   color: #fff;
 }
+.tools3d {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: calc(100% - 24px);
+}
+.eyebar {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  border-radius: 999px;
+  padding: 4px 8px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.eyebar select {
+  font: inherit;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  max-width: 190px;
+}
+.eye-now {
+  font-weight: 800;
+  padding: 0 4px;
+}
+.eye-now small {
+  color: var(--muted, #888);
+  font-weight: 600;
+}
+.fail3d {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 30px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--card);
+  z-index: 3;
+}
+.tavle3d-x {
+  display: none;
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 4;
+}
+#v3d.tavle3d {
+  border-radius: 0;
+}
+#v3d.tavle3d .tools3d,
+#v3d.tavle3d .eyebar,
+#v3d.tavle3d .hint3d {
+  display: none;
+}
+#v3d.tavle3d .tavle3d-x {
+  display: inline-flex;
+}
+#v3d.tavle3d:not(:fullscreen) {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  z-index: 9999;
+}
 
 </style>
   </head>
@@ -2492,7 +2561,15 @@ button.strength.weak,
             <div class="seat-card" id="seatCard" hidden></div>
             <div id="v3d">
               <div class="hint3d">Træk for at dreje · scroll eller knib for at zoome</div>
-              <div class="tools3d"><button class="b soft sm" id="btnBig3d" title="Større navneskilte – godt på tavlen">🔠 Store navne</button></div>
+              <div class="tools3d">
+                <button class="b soft sm" id="btnBig3d" title="Større navneskilte – godt på tavlen">🔠 Store navne</button>
+                <button class="b soft sm" id="btnAnim3d" title="Eleverne glider til deres nye pladser, når du skifter uge">🎬 Animation</button>
+                <button class="b soft sm" id="btnShot3d" title="Gem 3D-visningen som billede (PNG)">📷 Billede</button>
+                <button class="b soft sm" id="btnQ3d" title="Skift mellem detaljeret og let 3D (let er hurtigere på ældre computere)">⚙ Detaljeret</button>
+                <button class="b show sm" id="btnTavle3d" title="Vis 3D i fuld skærm på tavlen – rummet drejer langsomt">📺 3D på tavlen</button>
+              </div>
+              <div class="eyebar" id="eyeBar"></div>
+              <button class="b show sm tavle3d-x" id="btnTavle3dX">✕ Luk</button>
             </div>
             <div id="vList" class="card"></div>
             <div id="vGroups"></div>
@@ -2507,6 +2584,7 @@ button.strength.weak,
       <div class="top">
         <h2 id="boardTitle"></h2>
         <button class="b fun" id="bRnd">🎲 Tilfældig</button>
+        <button class="b" id="bReveal" title="Vis, hvordan eleverne flytter fra sidste uge til denne uge">🎬 Afslør</button>
         <button class="icon-btn" id="bPrev">◀</button><button class="icon-btn" id="bNext">▶</button
         ><button class="b" id="bClose">Luk</button>
       </div>
@@ -4465,6 +4543,11 @@ const FURN = {
     h: 0.8,
   },
   P: { name: "Plante", short: "Pl", label: "PLANTE", color: "#86a07f", w: 0.5, d: 0.5, h: 1.1 },
+  R: { name: "Rundt bord", short: "Rb", label: "RUNDT BORD", color: "#c9a77c", w: 1.1, d: 1.1, h: 0.75 },
+  C: { name: "Computerbord", short: "PC", label: "COMPUTER", color: "#a7b4c2", w: 1.6, d: 0.7, h: 0.75 },
+  H: { name: "Garderobe / knager", short: "Ga", label: "GARDEROBE", color: "#a48f70", w: 1.8, d: 0.4, h: 1.7 },
+  L: { name: "Læsehjørne / tæppe", short: "Læ", label: "LÆSEHJØRNE", color: "#c98f7b", w: 2.0, d: 1.6, h: 0.02 },
+  F: { name: "Whiteboard / flipover", short: "WB", label: "WHITEBOARD", color: "#8fa3b5", w: 1.2, d: 0.5, h: 1.85 },
   X: { name: "Andet", short: "–", label: "", color: "#bdb6aa", w: 0.7, d: 0.7, h: 0.8 },
 };
 for (const k in THEME.furn || {}) if (FURN[k]) FURN[k].color = THEME.furn[k];
@@ -6952,7 +7035,7 @@ function svg2d(wk, opt) {
     const rot = o.rot || 0,
       upright = rot % 180 === 0;
     s += `<g transform="translate(${f1(X(o.x))},${f1(Y(o.y))}) rotate(${rot})"${a}>`;
-    s += `<rect x="${f1(-w / 2)}" y="${f1(-d / 2)}" width="${f1(w)}" height="${f1(d)}" rx="${o.type === "P" ? f1(Math.min(w, d) / 2) : 4}" fill="${f.color}"${sel ? ` stroke="${THEME.pickLine}" stroke-width="3"` : ""}/>`;
+    s += `<rect x="${f1(-w / 2)}" y="${f1(-d / 2)}" width="${f1(w)}" height="${f1(d)}" rx="${o.type === "P" || o.type === "R" ? f1(Math.min(w, d) / 2) : o.type === "L" ? 10 : 4}" fill="${f.color}"${sel ? ` stroke="${THEME.pickLine}" stroke-width="3"` : ""}/>`;
     const fs = Math.min(12, d > 20 ? 12 : 9);
     if (f.label && (w > 34 || !upright)) {
       if (d >= 16)
@@ -7272,7 +7355,7 @@ function seatCardHtml(si) {
   const again = mates.filter((m) => !tog.includes(m) && hist.some((h) => h.includes(" " + esc(m))));
   const locked = lockedSeatOf(n) === si;
   return `<div class="sc-head"><b>${esc(n)}</b><span class="chip">Plads ${si + 1}</span>${locked ? `<span class="chip">🔒 låst</span>` : ""}<span class="sp"></span>
-      <button class="b soft sm" data-lock="${si}">${locked ? "🔓 Lås op" : "🔒 Lås til pladsen"}</button><button class="icon-btn sm" data-sc="close" title="Luk">×</button></div>
+      ${viewMode === "3d" ? `<button class="b soft sm" data-eyeseat="${si}" title="Stil kameraet på elevens plads og kig mod tavlen">👁 Se fra pladsen</button>` : ""}<button class="b soft sm" data-lock="${si}">${locked ? "🔓 Lås op" : "🔒 Lås til pladsen"}</button><button class="icon-btn sm" data-sc="close" title="Luk">×</button></div>
     <div class="sc-grid">
       <div><div class="sc-h">Sidder ved</div>${mates.length ? mates.map((m) => `<span class="chip">${esc(m)}</span>`).join(" ") : `<span class="muted small">Ingen sidekammerat</span>`}</div>
       <div><div class="sc-h">Regler og mærker</div>${rules.length ? `<ul class="sc-l">${rules.map((r) => `<li>${r}</li>`).join("")}</ul>` : `<span class="muted small">Ingen regler for ${esc(n)}</span>`}</div>
@@ -7293,6 +7376,8 @@ function renderSeatCard() {
   el.innerHTML = html;
 }
 $("seatCard").addEventListener("click", (e) => {
+  const ey = e.target.closest("[data-eyeseat]");
+  if (ey) return eyeView(+ey.dataset.eyeseat);
   const b = e.target.closest("[data-lock],[data-sc]");
   if (!b) return;
   if (b.dataset.sc === "close") selSeat = null;
@@ -7777,11 +7862,61 @@ $("btnBoard").onclick = () => {
     el.requestFullscreen && el.requestFullscreen().catch(() => {});
   } catch (e) {}
 };
-function renderBoard() {
+// Tavlen: skifter man uge, glider navnene fra deres gamle pladser til de nye ("🎬 Afslør" viser det igen).
+let boardKey = null;
+function boardNamePos(svg) {
+  const m = {};
+  if (svg)
+    svg.querySelectorAll("text[data-n]").forEach((t) => {
+      const b = t.getBBox();
+      m[t.dataset.n] = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    });
+  return m;
+}
+function boardAnimate(svg, old) {
+  const ts = [...svg.querySelectorAll("text[data-n]")];
+  let k = 0;
+  ts.forEach((t) => {
+    const o = old[t.dataset.n];
+    if (!o || !t.animate) return;
+    const b = t.getBBox();
+    const dx = o.x - (b.x + b.width / 2),
+      dy = o.y - (b.y + b.height / 2);
+    if (Math.abs(dx) + Math.abs(dy) < 2) return;
+    t.style.transformBox = "fill-box";
+    t.style.transformOrigin = "center";
+    t.animate(
+      [
+        { transform: `translate(${dx}px,${dy}px) scale(1.15)`, offset: 0 },
+        { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 30}px) scale(1.25)`, offset: 0.5 },
+        { transform: "translate(0px,0px) scale(1)", offset: 1 },
+      ],
+      { duration: 1500, delay: Math.min(900, k++ * 18), easing: "cubic-bezier(.65,0,.35,1)", fill: "backwards" },
+    );
+  });
+}
+function renderBoard(fromWk) {
   const wk = curWeekObj();
   if (!wk) return;
+  const box = $("boardSvg");
+  const key = wk.y + "-" + wk.w;
+  let old = null;
+  if (fromWk) {
+    box.innerHTML = svg2d(fromWk, { big: true });
+    old = boardNamePos(box.querySelector("svg"));
+  } else if (anim3dOn && boardKey && boardKey !== key && box.querySelector("svg")) old = boardNamePos(box.querySelector("svg"));
   $("boardTitle").textContent = (fullTitle() ? fullTitle() + " – " : "") + weekLabel(wk.y, wk.w);
-  $("boardSvg").innerHTML = svg2d(wk, { big: true });
+  box.innerHTML = svg2d(wk, { big: true });
+  boardKey = key;
+  if (old) boardAnimate(box.querySelector("svg"), old);
+}
+// "🎬 Afslør": vis, hvordan eleverne flytter fra sidste uge til denne uge
+function boardReveal() {
+  const wk = curWeekObj();
+  const P = planWeeks();
+  const i = P.findIndex((p) => p.w === wk.w && p.y === wk.y);
+  if (i <= 0) return toast("Der er ingen uge før denne i planen.", "info");
+  renderBoard(P[i - 1]);
 }
 function closeBoard() {
   if ($("board").style.display !== "flex") return;
@@ -7791,6 +7926,7 @@ function closeBoard() {
   } catch (e) {}
 }
 $("bClose").onclick = closeBoard;
+if ($("bReveal")) $("bReveal").onclick = boardReveal;
 $("bPrev").onclick = () => stepWeek(-1, true);
 $("bNext").onclick = () => stepWeek(1, true);
 
@@ -8445,11 +8581,11 @@ function labelTex(num, name, hit) {
   g.shadowColor = "transparent";
   g.textBaseline = "middle";
   g.textAlign = "left";
-  g.fillStyle = hit ? "rgba(255,255,255,0.8)" : THEME.seatNo;
+  g.fillStyle = hit ? "rgba(255,255,255,0.8)" : "#7a7f8c";
   g.font = "700 26px system-ui,sans-serif";
   g.fillText(num, 26, 34);
   g.textAlign = "center";
-  g.fillStyle = hit ? "#fff" : THEME.name;
+  g.fillStyle = hit ? "#fff" : "#1f2430"; // skiltet er altid lyst, også i mørkt tema
   let fs = 100;
   const maxW = LBL_W - 70;
   do g.font = `800 ${fs}px system-ui,sans-serif`;
@@ -8465,185 +8601,544 @@ let LBL_SX = 0.62; // skiltets bredde i meter tæt på (\"Store navne\" gør dem
 // Skiltene vokser, når man zoomer ud, så navnene stadig kan læses (men ikke uendeligt).
 function labelScale(me) {
   const d = me.cam.position.distanceTo(me.ctl.target);
+  // i "Se fra elevens plads" er skiltene små, og de nærmeste skjules, så man kan se tavlen
+  if (eyeSeat != null) {
+    me.lblK = null;
+    me.labels.forEach((sp) => {
+      const dd = sp.position.distanceTo(me.cam.position);
+      sp.visible = dd > 1.4 && !!(me.names && me.names[me.labels.indexOf(sp)]);
+      const kk = Math.min(0.75, 0.25 + dd * 0.06);
+      sp.scale.set(LBL_SX * kk, LBL_SX * kk * (LBL_H / LBL_W), 1);
+    });
+    return;
+  }
   const k = Math.round(Math.min(1.3, Math.max(1, d / 10)) * 20) / 20 * (LBL_BIG ? 1.4 : 1);
   if (k === me.lblK) return;
   me.lblK = k;
-  me.labels.forEach((sp) => {
+  me.labels.forEach((sp, i) => {
+    sp.visible = !me.names || !!me.names[i];
     sp.scale.set(LBL_SX * k, LBL_SX * k * (LBL_H / LBL_W), 1);
     sp.position.y = 1.3 + (LBL_BIG && sp.userData.odd ? 0.85 : 0);
     sp.renderOrder = 10 + (sp.userData.odd ? 1 : 0);
   });
 }
+// ================= 3D-viseren 2.0 =================
+// Detaljeret lokale (trægulv, vægge med vinduer og fodlister, tavle med ramme, rigtige borde og stole,
+// inventar), skjuler den væg, der står mellem kameraet og rummet, "Se fra elevens plads", elever der
+// glider til nye pladser, billede (PNG) og 3D på tavlen. En let udgave bruges på langsomme computere.
+let Q3 = "auto"; // "auto" | "hi" | "lo"
+try {
+  Q3 = localStorage.getItem("pp_q3d") || "auto";
+} catch (e) {}
+let Q3_EFF = Q3 === "lo" ? "lo" : "hi"; // den udgave, der faktisk vises
+const isDark3d = () => {
+  const c = new THREE.Color(THEME.bg3d);
+  return c.r * 0.3 + c.g * 0.59 + c.b * 0.11 < 0.4;
+};
+function webglOk() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
+  } catch (e) {
+    return false;
+  }
+}
+// ---- små tegnede teksturer ----
+function texWood() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  const rows = 8,
+    h = 512 / rows;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let r = 0; r < rows; r++) {
+    let x = -rnd() * 300;
+    while (x < 512) {
+      const len = 180 + rnd() * 220;
+      const l = 70 + rnd() * 9;
+      g.fillStyle = `hsl(${32 + rnd() * 6},${20 + rnd() * 8}%,${l}%)`;
+      g.fillRect(x, r * h, len, h);
+      // årer
+      g.strokeStyle = `rgba(90,60,30,${0.06 + rnd() * 0.06})`;
+      g.lineWidth = 1;
+      for (let k = 0; k < 5; k++) {
+        const y = r * h + 6 + rnd() * (h - 12);
+        g.beginPath();
+        g.moveTo(x, y);
+        g.bezierCurveTo(x + len * 0.3, y + rnd() * 6 - 3, x + len * 0.6, y + rnd() * 6 - 3, x + len, y);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(60,40,20,0.35)";
+      g.fillRect(x, r * h, 2, h);
+      x += len;
+    }
+    g.fillStyle = "rgba(60,40,20,0.3)";
+    g.fillRect(0, r * h, 512, 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+function texPaint() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.035})`;
+    g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function texBoard() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 160;
+  const g = c.getContext("2d");
+  g.fillStyle = "#2f4a3e";
+  g.fillRect(0, 0, 512, 160);
+  for (let i = 0; i < 40; i++) {
+    g.strokeStyle = `rgba(255,255,255,${0.02 + Math.random() * 0.04})`;
+    g.lineWidth = 6 + Math.random() * 18;
+    g.beginPath();
+    const y = Math.random() * 160;
+    g.moveTo(Math.random() * 200, y);
+    g.lineTo(200 + Math.random() * 312, y + Math.random() * 30 - 15);
+    g.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+// ---- byggeklodser ----
+function m3(color, o = {}) {
+  return new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(color), roughness: 0.75, metalness: 0 }, o));
+}
+function box(w, h, d, mat, x = 0, y = 0, z = 0, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = Q3_EFF === "hi";
+  if (parent) parent.add(m);
+  return m;
+}
+function cyl(rt, rb, h, mat, x = 0, y = 0, z = 0, parent, seg = 10) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z);
+  m.castShadow = Q3_EFF === "hi";
+  if (parent) parent.add(m);
+  return m;
+}
+const tint = (hex, f) => {
+  const c = new THREE.Color(hex);
+  return c.multiplyScalar(f);
+};
+// skolestol med stålben, sæde og ryg (vender væk fra bordet langs +z)
+function chair3d(parent, x, z, mats, hi) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  parent.add(g);
+  box(0.4, 0.035, 0.38, mats.chair, 0, 0.46, 0, g);
+  const back = box(0.38, 0.24, 0.025, mats.chair, 0, 0.72, 0.19, g);
+  back.rotation.x = -0.12;
+  if (hi) {
+    for (const sx of [-0.17, 0.17]) {
+      for (const sz of [-0.16, 0.16]) cyl(0.011, 0.011, 0.45, mats.metal, sx, 0.225, sz, g, 6);
+      cyl(0.01, 0.01, 0.34, mats.metal, sx, 0.62, 0.18, g, 6);
+    }
+  } else cyl(0.02, 0.02, 0.44, mats.metal, 0, 0.22, 0, g, 6);
+  return g;
+}
+// møbler fra Lokale – pænere end kasser
+function furn3d(o, sz, f, mats, hi) {
+  const g = new THREE.Group();
+  const col = m3(f.color);
+  const wood = m3("#b08a62", { roughness: 0.6 });
+  const dark = m3("#3b3f46", { roughness: 0.5 });
+  switch (o.type) {
+    case "D": {
+      // dør med karm og håndtag
+      box(sz.w + 0.12, 2.12, 0.08, m3("#f4f1ea"), 0, 1.06, 0, g);
+      box(sz.w, 2.04, 0.06, m3(f.color, { roughness: 0.55 }), 0, 1.02, 0.02, g);
+      if (hi) {
+        cyl(0.015, 0.015, 0.14, mats.metal, sz.w / 2 - 0.1, 1.0, 0.08, g, 8).rotation.z = Math.PI / 2;
+        box(sz.w - 0.2, 0.7, 0.01, m3(tint(f.color, 0.92)), 0, 1.45, 0.055, g);
+        box(sz.w - 0.2, 0.7, 0.01, m3(tint(f.color, 0.92)), 0, 0.55, 0.055, g);
+      }
+      break;
+    }
+    case "T": {
+      // lærerbord med skuffesektion
+      box(sz.w, 0.04, sz.d, wood, 0, 0.74, 0, g);
+      box(0.4, 0.66, sz.d - 0.04, col, sz.w / 2 - 0.22, 0.36, 0, g);
+      if (hi) for (let k = 0; k < 3; k++) box(0.06, 0.012, 0.012, mats.metal, sz.w / 2 - 0.22, 0.6 - k * 0.2, sz.d / 2 - 0.01, g);
+      for (const sx of [-1]) for (const sz2 of [-1, 1]) box(0.04, 0.72, 0.04, mats.metal, sx * (sz.w / 2 - 0.04), 0.36, sz2 * (sz.d / 2 - 0.04), g);
+      if (hi) box(0.36, 0.24, 0.02, dark, -0.15, 0.9, -0.1, g); // skærm
+      break;
+    }
+    case "M": {
+      // smartboard: ramme, skærm og bakke
+      box(sz.w + 0.08, sz.h + 0.08, 0.05, dark, 0, 1.45, 0, g);
+      box(sz.w, sz.h, 0.01, m3("#4b7bb8", { emissive: new THREE.Color("#1d3d66"), roughness: 0.3 }), 0, 1.45, 0.03, g);
+      box(sz.w * 0.7, 0.03, 0.1, dark, 0, 0.93, 0.04, g);
+      break;
+    }
+    case "B": {
+      // reol med hylder og bøger
+      const sides = m3(f.color, { roughness: 0.6 });
+      box(0.03, sz.h, sz.d, sides, -sz.w / 2, sz.h / 2, 0, g);
+      box(0.03, sz.h, sz.d, sides, sz.w / 2, sz.h / 2, 0, g);
+      box(sz.w, sz.h, 0.02, m3(tint(f.color, 0.85)), 0, sz.h / 2, -sz.d / 2 + 0.01, g);
+      const shelves = 4;
+      for (let s = 0; s <= shelves; s++) box(sz.w, 0.025, sz.d, sides, 0, (s * sz.h) / shelves + 0.01, 0, g);
+      if (hi) {
+        const cols = ["#c0504d", "#4f81bd", "#9bbb59", "#f2c14e", "#8064a2", "#4bacc6", "#e46c0a"];
+        for (let s = 0; s < shelves; s++) {
+          let x = -sz.w / 2 + 0.05;
+          let k = s * 3;
+          while (x < sz.w / 2 - 0.08) {
+            const bw = 0.03 + ((k * 37) % 5) * 0.008,
+              bh = 0.2 + ((k * 13) % 4) * 0.025;
+            box(bw, bh, sz.d * 0.7, m3(cols[k % cols.length]), x + bw / 2, (s * sz.h) / shelves + 0.025 + bh / 2, 0.02, g);
+            x += bw + 0.006;
+            k++;
+          }
+        }
+      }
+      break;
+    }
+    case "K": {
+      // skab med to låger og greb
+      box(sz.w, sz.h, sz.d, col, 0, sz.h / 2, 0, g);
+      if (hi) {
+        box(0.006, sz.h - 0.1, 0.01, m3(tint(f.color, 0.7)), 0, sz.h / 2, sz.d / 2 + 0.003, g);
+        for (const sx of [-0.05, 0.05]) box(0.015, 0.16, 0.02, mats.metal, sx, sz.h * 0.55, sz.d / 2 + 0.01, g);
+      }
+      break;
+    }
+    case "W": {
+      // vask: underskab, bordplade, kumme og hane
+      box(sz.w, 0.82, sz.d, m3("#e9edf0"), 0, 0.41, 0, g);
+      box(sz.w + 0.02, 0.04, sz.d + 0.02, m3("#cfd6db", { roughness: 0.35 }), 0, 0.84, 0, g);
+      if (hi) {
+        box(sz.w * 0.6, 0.02, sz.d * 0.55, m3("#9aa4ab", { metalness: 0.5, roughness: 0.3 }), 0, 0.855, 0.02, g);
+        const hane = cyl(0.012, 0.012, 0.22, mats.metal, 0, 0.96, -sz.d / 2 + 0.08, g, 8);
+        box(0.02, 0.02, 0.12, mats.metal, 0, 1.06, -sz.d / 2 + 0.13, g);
+        hane.castShadow = false;
+      }
+      break;
+    }
+    case "G": {
+      // sofa med armlæn, ryg og hynder
+      box(sz.w, 0.38, sz.d, col, 0, 0.19, 0, g);
+      box(sz.w, 0.42, 0.18, col, 0, 0.55, -sz.d / 2 + 0.09, g);
+      for (const sx of [-1, 1]) box(0.16, 0.58, sz.d, col, sx * (sz.w / 2 - 0.08), 0.29, 0, g);
+      if (hi) {
+        const n = Math.max(2, Math.round((sz.w - 0.32) / 0.6));
+        const cw = (sz.w - 0.32) / n;
+        for (let k = 0; k < n; k++) box(cw - 0.03, 0.1, sz.d - 0.22, m3(tint(f.color, 1.08)), -sz.w / 2 + 0.16 + cw * (k + 0.5), 0.43, 0.06, g);
+      }
+      break;
+    }
+    case "P": {
+      // plante i potte
+      cyl(sz.w * 0.28, sz.w * 0.2, 0.36, m3("#a9714e"), 0, 0.18, 0, g, 14);
+      const leaf = m3(f.color, { roughness: 0.8 });
+      const k = hi ? 7 : 1;
+      for (let i = 0; i < k; i++) {
+        const a = (i / k) * Math.PI * 2,
+          r = i ? sz.w * 0.2 : 0;
+        const s = new THREE.Mesh(new THREE.SphereGeometry(sz.w * (i ? 0.24 : 0.32), 10, 8), leaf);
+        s.position.set(Math.cos(a) * r, 0.7 + (i % 3) * 0.12, Math.sin(a) * r);
+        s.castShadow = hi;
+        g.add(s);
+      }
+      break;
+    }
+    case "R": {
+      // rundt bord på én fod
+      cyl(sz.w / 2, sz.w / 2, 0.04, m3(f.color, { roughness: 0.55 }), 0, 0.73, 0, g, 28);
+      cyl(0.04, 0.04, 0.7, mats.metal, 0, 0.37, 0, g, 10);
+      cyl(0.25, 0.28, 0.03, mats.metal, 0, 0.015, 0, g, 18);
+      break;
+    }
+    case "C": {
+      // computerbord med skærm og tastatur
+      box(sz.w, 0.04, sz.d, m3(f.color), 0, 0.74, 0, g);
+      for (const sx of [-1, 1]) box(0.04, 0.72, sz.d - 0.06, mats.metal, sx * (sz.w / 2 - 0.04), 0.36, 0, g);
+      const n = Math.max(1, Math.round(sz.w / 0.8));
+      for (let k = 0; k < n; k++) {
+        const x = -sz.w / 2 + (sz.w / n) * (k + 0.5);
+        box(0.5, 0.3, 0.025, dark, x, 0.98, -sz.d / 2 + 0.12, g);
+        box(0.46, 0.26, 0.005, m3("#6c9bd2", { emissive: new THREE.Color("#203a5a") }), x, 0.98, -sz.d / 2 + 0.135, g);
+        box(0.04, 0.1, 0.04, dark, x, 0.81, -sz.d / 2 + 0.1, g);
+        if (hi) box(0.36, 0.015, 0.12, dark, x, 0.765, 0.05, g);
+      }
+      break;
+    }
+    case "H": {
+      // garderobe: bænk, knagerække og jakker
+      box(sz.w, 0.04, 0.35, wood, 0, 0.45, 0.05, g);
+      for (const sx of [-1, 1]) box(0.04, 0.45, 0.32, mats.metal, sx * (sz.w / 2 - 0.05), 0.22, 0.05, g);
+      box(sz.w, 0.08, 0.03, wood, 0, 1.6, -sz.d / 2 + 0.02, g);
+      if (hi) {
+        const cols = ["#c0504d", "#4f81bd", "#e3b23c", "#5b8c5a", "#7b6aa6"];
+        const n = Math.max(2, Math.floor(sz.w / 0.3));
+        for (let k = 0; k < n; k++) {
+          const x = -sz.w / 2 + (sz.w / n) * (k + 0.5);
+          cyl(0.01, 0.01, 0.08, mats.metal, x, 1.58, -sz.d / 2 + 0.07, g, 6).rotation.x = Math.PI / 2;
+          if (k % 2 === 0) box(0.22, 0.55, 0.1, m3(cols[k % cols.length]), x, 1.27, -sz.d / 2 + 0.1, g);
+        }
+      }
+      break;
+    }
+    case "L": {
+      // læsehjørne: tæppe og sækkestole
+      const rug = box(sz.w, 0.015, sz.d, m3(f.color, { roughness: 1 }), 0, 0.008, 0, g);
+      rug.castShadow = false;
+      if (hi) {
+        box(sz.w - 0.16, 0.017, sz.d - 0.16, m3(tint(f.color, 1.12), { roughness: 1 }), 0, 0.01, 0, g).castShadow = false;
+        const cols = ["#e07a5f", "#3d405b", "#81b29a"];
+        const n = Math.max(1, Math.min(3, Math.floor(sz.w / 0.7)));
+        for (let k = 0; k < n; k++) {
+          const s = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), m3(cols[k % 3], { roughness: 0.9 }));
+          s.scale.set(1, 0.65, 1);
+          s.position.set(-sz.w / 2 + (sz.w / n) * (k + 0.5), 0.2, sz.d * 0.15);
+          s.castShadow = true;
+          g.add(s);
+        }
+      }
+      break;
+    }
+    case "F": {
+      // whiteboard på hjul / flipover
+      box(sz.w, 0.9, 0.03, m3("#fbfbf8", { roughness: 0.3 }), 0, 1.35, 0, g);
+      box(sz.w + 0.04, 0.03, 0.05, mats.metal, 0, 1.81, 0, g);
+      box(sz.w + 0.04, 0.03, 0.08, mats.metal, 0, 0.89, 0.02, g);
+      for (const sx of [-1, 1]) {
+        box(0.03, 1.8, 0.03, mats.metal, sx * (sz.w / 2 + 0.02), 0.9, 0, g);
+        box(0.03, 0.03, 0.5, mats.metal, sx * (sz.w / 2 + 0.02), 0.05, 0, g);
+      }
+      if (hi) {
+        const pen = ["#c0504d", "#4f81bd", "#2e2e2e"];
+        pen.forEach((c, k) => box(0.1, 0.012, 0.012, m3(c), -0.2 + k * 0.15, 0.91, 0.05, g));
+        box(sz.w * 0.5, 0.01, 0.002, m3("#4f81bd"), -0.05, 1.5, 0.017, g);
+        box(sz.w * 0.35, 0.01, 0.002, m3("#c0504d"), -0.1, 1.42, 0.017, g);
+      }
+      break;
+    }
+    default:
+      box(sz.w, sz.h, sz.d, col, 0, sz.h / 2, 0, g);
+  }
+  return g;
+}
 function build3d(L) {
   const el = $("v3d");
   if (T3) {
     T3.dispose = true;
+    window.removeEventListener("resize", T3.resize);
     T3.renderer.domElement.remove();
     T3.renderer.dispose();
   }
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
+  const hi = Q3_EFF === "hi";
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+  } catch (e) {
+    T3 = null;
+    el.querySelectorAll(".fail3d").forEach((x) => x.remove());
+    el.insertAdjacentHTML(
+      "afterbegin",
+      `<div class="fail3d">🧊 3D kan ikke vises på denne computer (grafikkortet eller browseren understøtter det ikke). Brug 2D-visningen – den kan det samme.</div>`,
+    );
+    return false;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1));
+  renderer.shadowMap.enabled = hi;
+  if (hi) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
+  const dark = isDark3d();
   scene.background = new THREE.Color(THEME.bg3d);
-  const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+  const cam = new THREE.PerspectiveCamera(45, 1, 0.05, 300);
   const ctl = new THREE.OrbitControls(cam, renderer.domElement);
   ctl.enableDamping = true;
   ctl.maxPolarAngle = Math.PI / 2.05;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8174, 0.55));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.45);
-  sun.position.set(-8, 14, -4);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25 });
-  scene.add(sun);
+  ctl.autoRotateSpeed = 0.7;
   const G = geometry(L);
   const W = G.W,
     D = G.H;
   const wx = (x) => x - W / 2,
     wz = (y) => y - D / 2;
   const RW = W + 2.4,
-    RD = D + 2.4;
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(RW, RD),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.floor3d) }),
-  );
+    RD = D + 2.4,
+    WH = 2.6; // vægge og loftshøjde
+  // lys: dagslys fra vinduerne, blødt himmellys og lidt loftslys
+  scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x30324a : 0x9c8f7c, dark ? 0.45 : 0.5));
+  scene.add(new THREE.AmbientLight(0xffffff, dark ? 0.1 : 0.1));
+  const winDir = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[L.windows] || [-0.6, -0.3];
+  const sun = new THREE.DirectionalLight(dark ? 0xc9d4ff : 0xfff3df, dark ? 0.32 : 0.5);
+  sun.position.set(winDir[0] * 14 + 3, 13, winDir[1] * 14 + 2);
+  if (hi) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const s = Math.max(RW, RD) * 0.75;
+    Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 60 });
+    sun.shadow.bias = -0.0005;
+    sun.shadow.radius = 3;
+  }
+  scene.add(sun);
+  // gulv
+  const floorMat = hi
+    ? m3(dark ? "#7a7f99" : "#ffffff", { map: texWood(), roughness: 0.65 })
+    : m3(dark ? THEME.floor3d : "#c8a98a");
+  if (hi) floorMat.map.repeat.set(RW / 2.2, RD / 2.2);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
+  floor.receiveShadow = hi;
   scene.add(floor);
-  const wallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.wall3d) }),
-    glass = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(THEME.window),
-      transparent: true,
-      opacity: 0.6,
-    });
-  const sides = {
-    top: { x: 0, z: -RD / 2, len: RW, rot: 0 },
-    bottom: { x: 0, z: RD / 2, len: RW, rot: 0 },
-    left: { x: -RW / 2, z: 0, len: RD, rot: 1 },
-    right: { x: RW / 2, z: 0, len: RD, rot: 1 },
+  // vægge: fire, hver med fodliste; vinduesvæggen får vinduer med karme; tavlevæggen får tavlen
+  const paint = hi ? texPaint() : null;
+  const wallMat = m3(THEME.wall3d, { map: paint, roughness: 0.95 });
+  const skirt = m3(dark ? "#555a70" : "#ffffff", { roughness: 0.5 });
+  const frameMat = m3(dark ? "#c9cbd6" : "#ffffff", { roughness: 0.4 });
+  const glass = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(THEME.window),
+    transparent: true,
+    opacity: 0.35,
+    roughness: 0.1,
+    metalness: 0.1,
+  });
+  const mats = {
+    metal: m3(THEME.legs3d, { metalness: 0.55, roughness: 0.35 }),
+    chair: m3(THEME.chair3d, { roughness: 0.55 }),
   };
+  const sides = {
+    top: { x: 0, z: -RD / 2, len: RW, rot: 0, n: [0, -1] },
+    bottom: { x: 0, z: RD / 2, len: RW, rot: 0, n: [0, 1] },
+    left: { x: -RW / 2, z: 0, len: RD, rot: 1, n: [-1, 0] },
+    right: { x: RW / 2, z: 0, len: RD, rot: 1, n: [1, 0] },
+  };
+  const walls = [];
+  const T = 0.12; // vægtykkelse
   for (const k in sides) {
     const sd = sides[k];
-    if (k === L.board) continue;
-    const isWin = L.windows === k;
-    const h = isWin ? 0.5 : 1.2;
-    const geo = sd.rot
-      ? new THREE.BoxGeometry(0.1, h, sd.len)
-      : new THREE.BoxGeometry(sd.len, h, 0.1);
-    const m = new THREE.Mesh(geo, wallMat);
-    m.position.set(sd.x, h / 2, sd.z);
-    scene.add(m);
-    if (isWin) {
-      const g2 = sd.rot
-        ? new THREE.BoxGeometry(0.06, 0.7, sd.len - 0.6)
-        : new THREE.BoxGeometry(sd.len - 0.6, 0.7, 0.06);
-      const gm = new THREE.Mesh(g2, glass);
-      gm.position.set(sd.x, 0.85, sd.z);
-      scene.add(gm);
+    const g = new THREE.Group();
+    g.position.set(sd.x, 0, sd.z);
+    if (sd.rot) g.rotation.y = Math.PI / 2;
+    scene.add(g);
+    // inde i gruppen løber væggen langs x, og rummet ligger mod -n (indad)
+    const inward = k === "top" || k === "right" ? 1 : -1;
+    const seg = (x0, x1, y0, y1) => {
+      if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return;
+      const m = box(x1 - x0, y1 - y0, T, wallMat, (x0 + x1) / 2, (y0 + y1) / 2, 0, g);
+      if (paint) {
+        m.material = wallMat;
+      }
+    };
+    const half = sd.len / 2;
+    if (L.windows === k) {
+      // vinduer ca. hver 1,8 m
+      const n = Math.max(1, Math.floor((sd.len - 0.8) / 1.8));
+      const ww = 1.2,
+        gap = (sd.len - n * ww) / (n + 1);
+      seg(-half, half, 0, 0.9);
+      seg(-half, half, 2.25, WH);
+      let x = -half;
+      for (let i = 0; i < n; i++) {
+        seg(x, x + gap, 0.9, 2.25);
+        const cx = x + gap + ww / 2;
+        // glas, karm, sprosse og vindueskarm
+        const gl = box(ww, 1.35, 0.02, glass, cx, 1.575, 0, g);
+        gl.castShadow = false;
+        gl.renderOrder = 2;
+        if (hi) {
+          for (const yy of [0.9, 2.25]) box(ww + 0.06, 0.06, T + 0.02, frameMat, cx, yy, 0, g);
+          for (const xx of [-ww / 2, 0, ww / 2]) box(0.05, 1.35, T + 0.02, frameMat, cx + xx, 1.575, 0, g);
+          box(ww, 0.04, 0.05, frameMat, cx, 1.8, 0, g);
+          box(ww + 0.2, 0.03, 0.24, frameMat, cx, 0.9, (inward * T) / 2 + inward * 0.06, g);
+        }
+        x += gap + ww;
+      }
+      seg(x, half, 0.9, 2.25);
+    } else seg(-half, half, 0, WH);
+    // fodliste
+    const sk = box(sd.len, 0.09, 0.02, skirt, 0, 0.045, (inward * T) / 2 + inward * 0.01, g);
+    sk.castShadow = false;
+    // tavle
+    if (k === L.board) {
+      // tavlen hører ikke til væggen, så den stadig ses, når væggen er skjult
+      const g = new THREE.Group();
+      g.position.set(sd.x, 0, sd.z);
+      if (sd.rot) g.rotation.y = Math.PI / 2;
+      scene.add(g);
+      const bl = Math.min(4, sd.len * 0.5);
+      const zf = (inward * T) / 2 + inward * 0.03;
+      box(bl + 0.1, 1.3, 0.03, m3("#b9bdc4", { metalness: 0.6, roughness: 0.3 }), 0, 1.5, zf, g);
+      const bm = hi ? m3("#ffffff", { map: texBoard(), roughness: 0.9 }) : m3(THEME.board);
+      const b = box(bl, 1.2, 0.02, bm, 0, 1.5, zf + inward * 0.012, g);
+      if (inward < 0) b.rotation.y = Math.PI;
+      box(bl * 0.8, 0.03, 0.09, m3("#b9bdc4", { metalness: 0.6, roughness: 0.3 }), 0, 0.88, zf + inward * 0.05, g);
     }
+    walls.push({ g, n: sd.n, x: sd.x, z: sd.z });
   }
-  {
-    const sd = sides[L.board];
-    const bl = Math.min(4, sd.len * 0.5);
-    const geo = sd.rot
-      ? new THREE.BoxGeometry(0.08, 1.0, bl)
-      : new THREE.BoxGeometry(bl, 1.0, 0.08);
-    const b = new THREE.Mesh(
-      geo,
-      new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.board) }),
-    );
-    b.position.set(sd.x * (sd.rot ? 0.98 : 1), 1.0, sd.z * (sd.rot ? 1 : 0.98));
-    scene.add(b);
+  // loftslamper (kun synlige, når man ser indefra)
+  const lamps = new THREE.Group();
+  if (hi) {
+    const lm = m3("#ffffff", { emissive: new THREE.Color(dark ? "#d8dcff" : "#fffbe8"), emissiveIntensity: 0.9 });
+    for (let x = -RW / 2 + 1.6; x < RW / 2 - 0.8; x += 2.6)
+      for (let z = -RD / 2 + 1.6; z < RD / 2 - 0.8; z += 2.4) box(1.2, 0.04, 0.3, lm, x, WH - 0.05, z, lamps).castShadow = false;
+    lamps.visible = false;
+    scene.add(lamps);
   }
-  const deskMats = {},
-    deskMat = (c) =>
-      (deskMats[c] =
-        deskMats[c] ||
-        new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.7 })),
-    legMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(THEME.legs3d),
-      metalness: 0.4,
-    }),
-    chairMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(THEME.chair3d),
-      roughness: 0.6,
-    });
+  // inventar
   for (const o of G.objs) {
     const f = FURN[o.type] || FURN.X,
       sz = furnSize(o);
-    const g = new THREE.Group();
+    const g = furn3d(o, sz, f, mats, hi);
     g.position.set(wx(o.x), 0, wz(o.y));
     g.rotation.y = (-(o.rot || 0) * Math.PI) / 180;
     scene.add(g);
-    const mat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(f.color),
-      transparent: o.type === "D",
-      opacity: o.type === "D" ? 0.85 : 1,
-    });
-    let m;
-    if (o.type === "P") {
-      m = new THREE.Mesh(
-        new THREE.CylinderGeometry(sz.w * 0.3, sz.w * 0.22, 0.4),
-        new THREE.MeshStandardMaterial({ color: 0x9a7d62 }),
-      );
-      m.position.y = 0.2;
-      g.add(m);
-      m = new THREE.Mesh(new THREE.SphereGeometry(sz.w * 0.45, 12, 10), mat);
-      m.position.y = 0.75;
-    } else if (o.type === "M") {
-      m = new THREE.Mesh(new THREE.BoxGeometry(sz.w, sz.h, 0.06), mat);
-      m.position.y = 1.4;
-    } else {
-      m = new THREE.Mesh(new THREE.BoxGeometry(sz.w, sz.h, sz.d), mat);
-      m.position.y = sz.h / 2;
-    }
-    m.castShadow = true;
-    g.add(m);
   }
+  // borde, stole, markeringer og navneskilte
+  const deskMats = {},
+    deskMat = (c) => (deskMats[c] = deskMats[c] || m3(c, { roughness: 0.55 }));
+  const edgeMat = m3(dark ? "#2a2c38" : "#6b6258", { roughness: 0.5 });
   const labels = new Array(G.n),
-    hls = new Array(G.n);
+    hls = new Array(G.n),
+    seatPos = new Array(G.n);
+  scene.updateMatrixWorld(true);
   G.placed.forEach((t) => {
     const g = new THREE.Group();
     g.position.set(wx(t.cx), 0, wz(t.cy));
     g.rotation.y = (-t.rot * Math.PI) / 180;
     scene.add(g);
-    const top = new THREE.Mesh(
-      new THREE.BoxGeometry(t.len, 0.04, t.depth),
-      deskMat(deskColor(G, t)),
-    );
-    top.position.set(0, 0.72, 0);
-    top.castShadow = true;
-    top.receiveShadow = true;
-    g.add(top);
+    // bordplade med kant og stålstel
+    box(t.len, 0.03, t.depth, deskMat(deskColor(G, t)), 0, 0.735, 0, g);
+    if (hi) box(t.len + 0.012, 0.018, t.depth + 0.012, edgeMat, 0, 0.711, 0, g).castShadow = false;
+    const lx0 = t.len / 2 - 0.04,
+      lz0 = t.depth / 2 - 0.04;
     for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.7), legMat);
-        leg.position.set(sx * (t.len / 2 - 0.05), 0.35, sz * (t.depth / 2 - 0.05));
-        g.add(leg);
-      }
+      for (const sz of [-1, 1]) box(0.03, 0.7, 0.03, mats.metal, sx * lx0, 0.35, sz * lz0, g);
+    if (hi) {
+      for (const sx of [-1, 1]) box(0.025, 0.025, t.depth - 0.08, mats.metal, sx * lx0, 0.12, 0, g);
+      if (t.depth > 0.45) box(t.len - 0.08, 0.1, 0.012, m3(tint(deskColor(G, t), 0.82)), 0, 0.64, -t.depth / 2 + 0.05, g);
+    }
     const pitch = t.len / t.n,
-      co = t.depth / 2 + 0.22;
+      co = t.depth / 2 + 0.24;
+    g.updateMatrixWorld(true);
     for (let k = 0; k < t.n; k++) {
       const lx = (k - (t.n - 1) / 2) * pitch,
         si = t.seats[k];
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.4), chairMat);
-      seat.position.set(lx, 0.46, co + 0.03);
-      seat.castShadow = true;
-      g.add(seat);
-      const br = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.04), chairMat);
-      br.position.set(lx, 0.72, co + 0.22);
-      br.castShadow = true;
-      g.add(br);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.44), legMat);
-      post.position.set(lx, 0.22, co + 0.03);
-      g.add(post);
+      chair3d(g, lx, co, mats, hi);
+      seatPos[si] = new THREE.Vector3(lx, 0, co).applyMatrix4(g.matrixWorld);
       const hl = new THREE.Mesh(
         new THREE.BoxGeometry(pitch - 0.08, 0.005, t.depth - 0.1),
-        new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.hitLine) }),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(THEME.hitLine), emissive: new THREE.Color(THEME.hitLine), emissiveIntensity: 0.25 }),
       );
-      hl.position.set(lx, 0.743, 0);
+      hl.position.set(lx, 0.753, 0);
       hl.visible = false;
       g.add(hl);
       hls[si] = hl;
@@ -8652,23 +9147,23 @@ function build3d(L) {
       sp.scale.set(LBL_SX, LBL_SX * (LBL_H / LBL_W), 1);
       sp.position.set(wx(t.cx + lp[0]), 1.3, wz(t.cy + lp[1]));
       sp.userData.odd = k % 2; // hver anden ved bordet løftes, når navnene er store
+      sp.userData.home = sp.position.clone();
       sp.renderOrder = 10;
       scene.add(sp);
       labels[si] = sp;
     }
   });
-  // camera behind the board, looking into the room
-  // højere og tættere på end før, så rækkerne (og navnene) ikke ligger oven i hinanden
+  // tavlens midte (til "Se fra elevens plads")
+  const bs = sides[L.board];
+  const boardPos = new THREE.Vector3(bs.x * 0.97, 1.4, bs.z * 0.97);
+  // kamera bag tavlen, højt oppe, kigger ind i rummet
   const dist = Math.max(W, D) * 0.68 + 2.5;
-  const dir = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[L.board];
+  const dir = bs.n;
   const lat = [-dir[1], dir[0]];
-  cam.position.set(
-    dir[0] * dist * 0.5 + lat[0] * dist * 0.08,
-    dist * 1.15,
-    dir[1] * dist * 0.5 + lat[1] * dist * 0.08,
-  );
+  const home = new THREE.Vector3(dir[0] * dist * 0.5 + lat[0] * dist * 0.08, dist * 1.15, dir[1] * dist * 0.5 + lat[1] * dist * 0.08);
+  cam.position.copy(home);
   ctl.target.set(0, 0, 0);
-  const me = { renderer, scene, cam, ctl, labels, hls, sig: JSON.stringify(L) };
+  const me = { renderer, scene, cam, ctl, labels, hls, seatPos, boardPos, home, walls, lamps, sig: JSON.stringify(L) + Q3_EFF + dark, frames: 0, ft: 0 };
   me.resize = () => {
     const w = el.clientWidth,
       h = el.clientHeight;
@@ -8678,35 +9173,244 @@ function build3d(L) {
     cam.updateProjectionMatrix();
   };
   window.addEventListener("resize", me.resize);
+  // væggen mellem kameraet og rummet skjules (indefra vises alle vægge og loftslamperne)
+  me.cutaway = () => {
+    const p = cam.position;
+    const inside = Math.abs(p.x) < RW / 2 && Math.abs(p.z) < RD / 2 && p.y < WH;
+    walls.forEach((w) => {
+      const out = (p.x - w.x) * w.n[0] + (p.z - w.z) * w.n[1] > 0;
+      w.g.visible = inside || !out;
+    });
+    lamps.visible = inside;
+  };
+  let last = performance.now();
   (function loop() {
     if (me.dispose) return;
     requestAnimationFrame(loop);
-    if (el.style.display !== "none") {
-      ctl.update();
-      labelScale(me);
-      renderer.render(scene, cam);
+    if (el.style.display === "none") return;
+    const now = performance.now();
+    const dt = now - last;
+    last = now;
+    if (me.fly) flyStep(me, now);
+    if (me.anim) animStep(me, now);
+    ctl.update();
+    me.cutaway();
+    labelScale(me);
+    renderer.render(scene, cam);
+    // automatisk let udgave på en langsom computer (måles på de første sekunder)
+    if (Q3 === "auto" && Q3_EFF === "hi" && me.frames < 90) {
+      me.frames++;
+      if (me.frames > 10) me.ft += dt;
+      if (me.frames === 90 && me.ft / 80 > 45) {
+        Q3_EFF = "lo";
+        toast("3D kører i en lettere udgave, så det går hurtigere på denne computer. Skift under ⚙ i 3D.", "info", 6000);
+        setTimeout(() => (curWeekObj() ? show3d(curWeekObj()) : 0), 0);
+      }
     }
   })();
   T3 = me;
+  q3dBtn();
+  return true;
 }
+// ---- kamera-flyvning (Se fra elevens plads / tilbage til oversigt) ----
+function flyTo(me, pos, target, ms = 900) {
+  me.fly = { t0: performance.now(), ms, p0: me.cam.position.clone(), t0v: me.ctl.target.clone(), p1: pos.clone(), t1v: target.clone() };
+}
+function flyStep(me, now) {
+  const f = me.fly;
+  let k = Math.min(1, (now - f.t0) / f.ms);
+  k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  me.cam.position.lerpVectors(f.p0, f.p1, k);
+  me.ctl.target.lerpVectors(f.t0v, f.t1v, k);
+  if (k >= 1) me.fly = null;
+}
+let eyeSeat = null; // plads (0-baseret), der ses fra
+function eyeView(si) {
+  if (!T3 || !T3.seatPos[si]) return;
+  eyeSeat = si;
+  const p = T3.seatPos[si].clone();
+  p.y = 1.15; // øjenhøjde, siddende
+  const dirv = T3.boardPos.clone().sub(p).setY(0).normalize();
+  p.add(dirv.clone().multiplyScalar(-0.05));
+  flyTo(T3, p, T3.boardPos);
+  T3.ctl.minDistance = 0.01;
+  T3.ctl.maxPolarAngle = Math.PI * 0.95; // man må kigge lidt op mod tavlen
+  T3.labels.forEach((sp) => (sp.material.depthTest = true));
+  renderEyeBar();
+}
+function eyeExit() {
+  if (!T3) return;
+  eyeSeat = null;
+  T3.ctl.maxPolarAngle = Math.PI / 2.05;
+  flyTo(T3, T3.home, new THREE.Vector3(0, 0, 0));
+  T3.labels.forEach((sp) => (sp.material.depthTest = false));
+  renderEyeBar();
+}
+function eyeStep(d) {
+  const wk = curWeekObj();
+  if (!wk || eyeSeat == null) return;
+  const n = T3.labels.length;
+  let i = eyeSeat;
+  for (let k = 0; k < n; k++) {
+    i = (i + d + n) % n;
+    if (wk.seats[i + 1]) return eyeView(i);
+  }
+}
+function renderEyeBar() {
+  const el = $("eyeBar");
+  if (!el) return;
+  const wk = curWeekObj();
+  const opts = wk
+    ? C.students
+        .slice()
+        .sort((a, b) => a.localeCompare(b, "da"))
+        .map((n) => {
+          const hit = Object.entries(wk.seats).find(([, x]) => x === n);
+          const i = hit ? +hit[0] : 0;
+          return i > 0 ? `<option value="${i - 1}"${eyeSeat === i - 1 ? " selected" : ""}>${esc(n)}</option>` : "";
+        })
+        .join("")
+    : "";
+  el.innerHTML =
+    eyeSeat == null
+      ? `<label class="eye-pick">👁 <select id="eyeSel"><option value="">Se fra en elevs plads …</option>${opts}</select></label>`
+      : `<button class="b soft sm" data-eye="-1" title="Forrige elev">◀</button><span class="eye-now">👁 ${esc(wk.seats[eyeSeat + 1] || "")} <small>plads ${eyeSeat + 1}</small></span><button class="b soft sm" data-eye="1" title="Næste elev">▶</button><button class="b soft sm" data-eye="x">⤺ Oversigt</button>`;
+}
+// ---- elever glider til nye pladser ----
+function animStep(me, now) {
+  const a = me.anim;
+  let k = Math.min(1, (now - a.t0) / a.ms);
+  const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  a.moves.forEach(([sp, from, to]) => {
+    sp.position.lerpVectors(from, to, e);
+    sp.position.y = to.y + Math.sin(Math.PI * e) * 0.9; // lille bue op over bordene
+  });
+  if (k >= 1) {
+    a.moves.forEach(([sp, , to]) => sp.position.copy(to));
+    me.anim = null;
+    me.lblK = null;
+  }
+}
+let anim3dOn = true;
+try {
+  anim3dOn = localStorage.getItem("pp_anim") !== "0";
+} catch (e) {}
 function show3d(wk) {
-  if (typeof THREE === "undefined") {
-    $("v3d").innerHTML = "<p style='padding:20px'>3D kunne ikke indlæses.</p>";
+  if (typeof THREE === "undefined" || !webglOk()) {
+    $("v3d").querySelectorAll(".fail3d").forEach((x) => x.remove());
+    $("v3d").insertAdjacentHTML(
+      "afterbegin",
+      `<div class="fail3d">🧊 3D kan ikke vises på denne computer (grafikkortet eller browseren understøtter det ikke). Brug 2D-visningen – den kan det samme.</div>`,
+    );
     return;
   }
   const L = wk.layout || C.layout;
-  if (!T3 || T3.sig !== JSON.stringify(L)) build3d(L);
+  const sig = JSON.stringify(L) + Q3_EFF + isDark3d();
+  let rebuilt = false;
+  if (!T3 || T3.sig !== sig) {
+    if (!build3d(L)) return;
+    rebuilt = true;
+    if (eyeSeat != null && !T3.seatPos[eyeSeat]) eyeSeat = null;
+  }
   T3.resize();
+  // hvem sad hvor før? (til animationen)
+  const prev = T3.names || null;
+  const names = T3.labels.map((_, i) => wk.seats[i + 1] || "");
+  const key = wk.y + "-" + wk.w;
+  const changed = prev && T3.wkKey !== key && !rebuilt;
   T3.labels.forEach((sp, i) => {
-    const name = wk.seats[i + 1] || "";
+    const name = names[i];
     const hit = !!(search && name.toLowerCase().includes(search)) || selSeat === i;
     const m = sp.material;
     if (m.map) m.map.dispose();
     m.map = labelTex(i + 1, name, hit);
     m.needsUpdate = true;
+    sp.visible = !!name || !prev;
     T3.hls[i].visible = hit;
   });
+  if (changed && anim3dOn) {
+    const moves = [];
+    T3.labels.forEach((sp, i) => {
+      const n = names[i];
+      if (!n) return;
+      const j = prev.indexOf(n);
+      const to = sp.userData.home.clone();
+      to.y = sp.position.y;
+      if (j >= 0 && j !== i) moves.push([sp, T3.labels[j].userData.home.clone().setY(to.y), to]);
+    });
+    if (moves.length) {
+      T3.anim = { t0: performance.now(), ms: 1600, moves };
+      moves.forEach(([sp, from]) => sp.position.copy(from));
+    }
+  }
+  T3.names = names;
+  T3.wkKey = key;
+  if (eyeSeat != null && rebuilt) eyeView(eyeSeat);
+  renderEyeBar();
 }
+// ---- billede, kvalitet og 3D på tavlen ----
+function shot3d() {
+  if (!T3) return;
+  const wk = curWeekObj();
+  const r = T3.renderer,
+    cv = r.domElement;
+  const w = cv.width,
+    h = cv.height;
+  // tegnes i dobbelt størrelse for et skarpt billede
+  const pr = r.getPixelRatio();
+  r.setPixelRatio(Math.min(3, pr * 2));
+  r.setSize(cv.clientWidth, cv.clientHeight);
+  T3.cutaway();
+  r.render(T3.scene, T3.cam);
+  const url = cv.toDataURL("image/png");
+  r.setPixelRatio(pr);
+  r.setSize(cv.clientWidth, cv.clientHeight);
+  const name = safeName((fullTitle() || C.className) + (wk ? " uge " + wk.w : "")) + " 3D.png";
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => a.remove(), 500);
+  toast("Billedet er gemt i din overførselsmappe.");
+  return { w, h };
+}
+function q3dBtn() {
+  const b = $("btnQ3d");
+  if (b) b.textContent = Q3_EFF === "lo" ? "⚙ Let" : "⚙ Detaljeret";
+  const a = $("btnAnim3d");
+  if (a) a.classList.toggle("on", anim3dOn);
+}
+function boardMode3d(on) {
+  const el = $("v3d");
+  if (on) {
+    el.classList.add("tavle3d");
+    T3 && (T3.ctl.autoRotate = true);
+    T3 && (T3.prevBig = LBL_BIG);
+    LBL_BIG = true;
+    T3 && (T3.lblK = null);
+    try {
+      el.requestFullscreen && el.requestFullscreen().catch(() => {});
+    } catch (e) {}
+  } else {
+    el.classList.remove("tavle3d");
+    if (T3) {
+      T3.ctl.autoRotate = false;
+      LBL_BIG = !!T3.prevBig;
+      T3.lblK = null;
+    }
+    try {
+      document.fullscreenElement === el && document.exitFullscreen();
+    } catch (e) {}
+  }
+  setTimeout(() => T3 && T3.resize(), 150);
+  big3dBtn();
+}
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && $("v3d").classList.contains("tavle3d")) boardMode3d(false);
+  setTimeout(() => T3 && T3.resize(), 150);
+});
+
 // "Store navne" i 3D (huskes i browseren)
 try {
   LBL_BIG = localStorage.getItem("pp_big3d") === "1";
@@ -8725,6 +9429,39 @@ if ($("btnBig3d"))
     if (T3) T3.lblK = null;
     big3dBtn();
   };
+// knapperne i 3D
+if ($("btnShot3d")) $("btnShot3d").onclick = () => shot3d();
+if ($("btnQ3d"))
+  $("btnQ3d").onclick = () => {
+    Q3_EFF = Q3_EFF === "lo" ? "hi" : "lo";
+    Q3 = Q3_EFF;
+    try {
+      localStorage.setItem("pp_q3d", Q3);
+    } catch (e) {}
+    const wk = curWeekObj();
+    if (wk) show3d(wk);
+    toast(Q3_EFF === "lo" ? "3D vises nu i den lette udgave." : "3D vises nu detaljeret.", "info");
+  };
+if ($("btnAnim3d"))
+  $("btnAnim3d").onclick = () => {
+    anim3dOn = !anim3dOn;
+    try {
+      localStorage.setItem("pp_anim", anim3dOn ? "1" : "0");
+    } catch (e) {}
+    q3dBtn();
+  };
+if ($("btnTavle3d")) $("btnTavle3d").onclick = () => boardMode3d(true);
+if ($("btnTavle3dX")) $("btnTavle3dX").onclick = () => boardMode3d(false);
+$("v3d").addEventListener("change", (e) => {
+  if (e.target.id === "eyeSel" && e.target.value !== "") eyeView(+e.target.value);
+});
+$("v3d").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-eye]");
+  if (!b) return;
+  e.stopPropagation();
+  if (b.dataset.eye === "x") eyeExit();
+  else eyeStep(+b.dataset.eye);
+});
 // klik på en elev i 3D åbner elevkortet (et træk drejer stadig rummet)
 (() => {
   let down = null;

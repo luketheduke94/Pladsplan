@@ -595,7 +595,15 @@
             <div class="seat-card" id="seatCard" hidden></div>
             <div id="v3d">
               <div class="hint3d">Træk for at dreje · scroll eller knib for at zoome</div>
-              <div class="tools3d"><button class="b soft sm" id="btnBig3d" title="Større navneskilte – godt på tavlen">🔠 Store navne</button></div>
+              <div class="tools3d">
+                <button class="b soft sm" id="btnBig3d" title="Større navneskilte – godt på tavlen">🔠 Store navne</button>
+                <button class="b soft sm" id="btnAnim3d" title="Eleverne glider til deres nye pladser, når du skifter uge">🎬 Animation</button>
+                <button class="b soft sm" id="btnShot3d" title="Gem 3D-visningen som billede (PNG)">📷 Billede</button>
+                <button class="b soft sm" id="btnQ3d" title="Skift mellem detaljeret og let 3D (let er hurtigere på ældre computere)">⚙ Detaljeret</button>
+                <button class="b show sm" id="btnTavle3d" title="Vis 3D i fuld skærm på tavlen – rummet drejer langsomt">📺 3D på tavlen</button>
+              </div>
+              <div class="eyebar" id="eyeBar"></div>
+              <button class="b show sm tavle3d-x" id="btnTavle3dX">✕ Luk</button>
             </div>
             <div id="vList" class="card"></div>
             <div id="vGroups"></div>
@@ -610,6 +618,7 @@
       <div class="top">
         <h2 id="boardTitle"></h2>
         <button class="b fun" id="bRnd">🎲 Tilfældig</button>
+        <button class="b" id="bReveal" title="Vis, hvordan eleverne flytter fra sidste uge til denne uge">🎬 Afslør</button>
         <button class="icon-btn" id="bPrev">◀</button><button class="icon-btn" id="bNext">▶</button
         ><button class="b" id="bClose">Luk</button>
       </div>

@@ -1893,3 +1893,72 @@ button.strength.weak,
   background: var(--c, #6c5ce7);
   color: #fff;
 }
+.tools3d {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: calc(100% - 24px);
+}
+.eyebar {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  border-radius: 999px;
+  padding: 4px 8px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.eyebar select {
+  font: inherit;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  max-width: 190px;
+}
+.eye-now {
+  font-weight: 800;
+  padding: 0 4px;
+}
+.eye-now small {
+  color: var(--muted, #888);
+  font-weight: 600;
+}
+.fail3d {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 30px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--card);
+  z-index: 3;
+}
+.tavle3d-x {
+  display: none;
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 4;
+}
+#v3d.tavle3d {
+  border-radius: 0;
+}
+#v3d.tavle3d .tools3d,
+#v3d.tavle3d .eyebar,
+#v3d.tavle3d .hint3d {
+  display: none;
+}
+#v3d.tavle3d .tavle3d-x {
+  display: inline-flex;
+}
+#v3d.tavle3d:not(:fullscreen) {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  z-index: 9999;
+}
