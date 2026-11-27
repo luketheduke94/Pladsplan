@@ -1882,3 +1882,14 @@ button.strength.weak,
 .matrix tr.pick td, .matrix td.pick { box-shadow: inset 0 0 0 1px var(--c, #1fb985); }
 .pairs-who { border: 1px solid var(--c, #1fb985); background: var(--soft, #eef); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
 .pairs-never td.small { line-height: 1.5; }
+.tools3d {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  display: flex;
+  gap: 6px;
+}
+.tools3d .b.on {
+  background: var(--c, #6c5ce7);
+  color: #fff;
+}

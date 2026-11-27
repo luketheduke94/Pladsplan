@@ -4659,24 +4659,51 @@ function roundRect(g, x, y, w, h, r) {
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
 }
+// Navneskilt i 3D: navnet fylder hele skiltet (skrumper kun ved lange navne); pladsnummeret står lille i hjørnet.
+const LBL_W = 512,
+  LBL_H = 150;
 function labelTex(num, name, hit) {
   const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 128;
+  c.width = LBL_W;
+  c.height = LBL_H;
   const g = c.getContext("2d");
-  g.fillStyle = hit ? THEME.hitLine : "rgba(255,255,255,0.95)";
-  roundRect(g, 4, 4, 248, 120, 22);
+  g.shadowColor = "rgba(0,0,0,0.3)";
+  g.shadowBlur = 8;
+  g.shadowOffsetY = 3;
+  g.fillStyle = hit ? THEME.hitLine : "rgba(255,255,255,0.97)";
+  roundRect(g, 6, 6, LBL_W - 12, LBL_H - 16, 34);
   g.fill();
+  g.shadowColor = "transparent";
+  g.textBaseline = "middle";
+  g.textAlign = "left";
+  g.fillStyle = hit ? "rgba(255,255,255,0.8)" : THEME.seatNo;
+  g.font = "700 26px system-ui,sans-serif";
+  g.fillText(num, 26, 34);
   g.textAlign = "center";
-  g.fillStyle = hit ? "#fff" : THEME.seatNo;
-  g.font = "700 30px system-ui,sans-serif";
-  g.fillText(num, 128, 44);
   g.fillStyle = hit ? "#fff" : THEME.name;
-  g.font = `800 ${name.length > 9 ? 32 : 42}px system-ui,sans-serif`;
-  g.fillText(name, 128, 98);
+  let fs = 100;
+  const maxW = LBL_W - 70;
+  do g.font = `800 ${fs}px system-ui,sans-serif`;
+  while (g.measureText(name).width > maxW && (fs -= 4) > 36);
+  g.fillText(name || "–", LBL_W / 2 + 10, LBL_H / 2 + 2);
   const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 4;
+  t.anisotropy = 8;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
+}
+let LBL_BIG = false;
+let LBL_SX = 0.62; // skiltets bredde i meter tæt på (\"Store navne\" gør dem større)
+// Skiltene vokser, når man zoomer ud, så navnene stadig kan læses (men ikke uendeligt).
+function labelScale(me) {
+  const d = me.cam.position.distanceTo(me.ctl.target);
+  const k = Math.round(Math.min(1.3, Math.max(1, d / 10)) * 20) / 20 * (LBL_BIG ? 1.4 : 1);
+  if (k === me.lblK) return;
+  me.lblK = k;
+  me.labels.forEach((sp) => {
+    sp.scale.set(LBL_SX * k, LBL_SX * k * (LBL_H / LBL_W), 1);
+    sp.position.y = 1.3 + (LBL_BIG && sp.userData.odd ? 0.85 : 0);
+    sp.renderOrder = 10 + (sp.userData.odd ? 1 : 0);
+  });
 }
 function build3d(L) {
   const el = $("v3d");
@@ -4853,21 +4880,23 @@ function build3d(L) {
       hls[si] = hl;
       const lp = rotv(lx, t.depth < 0.5 ? co * 0.5 : 0, t.rot);
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false }));
-      sp.scale.set(0.64, 0.32, 1);
-      sp.position.set(wx(t.cx + lp[0]), 1.25, wz(t.cy + lp[1]));
+      sp.scale.set(LBL_SX, LBL_SX * (LBL_H / LBL_W), 1);
+      sp.position.set(wx(t.cx + lp[0]), 1.3, wz(t.cy + lp[1]));
+      sp.userData.odd = k % 2; // hver anden ved bordet løftes, når navnene er store
       sp.renderOrder = 10;
       scene.add(sp);
       labels[si] = sp;
     }
   });
   // camera behind the board, looking into the room
-  const dist = Math.max(W, D) * 0.95 + 4;
+  // højere og tættere på end før, så rækkerne (og navnene) ikke ligger oven i hinanden
+  const dist = Math.max(W, D) * 0.68 + 2.5;
   const dir = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[L.board];
   const lat = [-dir[1], dir[0]];
   cam.position.set(
-    dir[0] * dist * 0.6 + lat[0] * dist * 0.15,
-    dist * 0.95,
-    dir[1] * dist * 0.6 + lat[1] * dist * 0.15,
+    dir[0] * dist * 0.5 + lat[0] * dist * 0.08,
+    dist * 1.15,
+    dir[1] * dist * 0.5 + lat[1] * dist * 0.08,
   );
   ctl.target.set(0, 0, 0);
   const me = { renderer, scene, cam, ctl, labels, hls, sig: JSON.stringify(L) };
@@ -4885,6 +4914,7 @@ function build3d(L) {
     requestAnimationFrame(loop);
     if (el.style.display !== "none") {
       ctl.update();
+      labelScale(me);
       renderer.render(scene, cam);
     }
   })();
@@ -4908,6 +4938,24 @@ function show3d(wk) {
     T3.hls[i].visible = hit;
   });
 }
+// "Store navne" i 3D (huskes i browseren)
+try {
+  LBL_BIG = localStorage.getItem("pp_big3d") === "1";
+} catch (e) {}
+function big3dBtn() {
+  const b = $("btnBig3d");
+  if (b) b.classList.toggle("on", LBL_BIG);
+}
+big3dBtn();
+if ($("btnBig3d"))
+  $("btnBig3d").onclick = () => {
+    LBL_BIG = !LBL_BIG;
+    try {
+      localStorage.setItem("pp_big3d", LBL_BIG ? "1" : "0");
+    } catch (e) {}
+    if (T3) T3.lblK = null;
+    big3dBtn();
+  };
 // klik på en elev i 3D åbner elevkortet (et træk drejer stadig rummet)
 (() => {
   let down = null;
