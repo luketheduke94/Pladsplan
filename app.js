@@ -1465,6 +1465,40 @@ function renderLokale() {
   renderPresetPop();
   if (free) renderFree();
   else renderGrid();
+  renderRoomFit();
+}
+// Passer lokalet ikke til klassen (fx et lokale til 44 og en klasse på 20), foreslås en opstilling.
+function renderRoomFit() {
+  let el = $("roomFit");
+  if (!el) {
+    const top = document.querySelector(".studio-top");
+    if (!top) return;
+    el = document.createElement("div");
+    el.id = "roomFit";
+    top.after(el);
+  }
+  const N = C.students.length,
+    n = geometry(C.layout).n;
+  let msg = "";
+  if (N && n < N)
+    msg = `Lokalet har kun <b>${n} pladser</b> til <b>${N} elever</b>. Tilføj flere pladser, eller vælg en opstilling, der passer.`;
+  else if (N && n - N >= 10 && n >= N * 1.5)
+    msg = `Lokalet har <b>${n} pladser</b> til <b>${N} elever</b>, så mange pladser bliver tomme. Vælg evt. en opstilling, der passer til klassen.`;
+  el.innerHTML = msg
+    ? `<div class="infobox small" style="margin:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>🪑 ${msg}</span><button class="b soft" id="btnRoomFit">🗂 Vælg opstilling til ${N} elever</button></div>`
+    : "";
+  if (msg)
+    $("btnRoomFit").onclick = (e) => {
+      e.stopPropagation();
+      const m = $("mPreset");
+      if (!m) return;
+      // åbnes efter klikket, så "klik udenfor lukker menuen" ikke lukker den igen
+      setTimeout(() => {
+        renderPresetPop();
+        m.open = true;
+        m.scrollIntoView({ block: "nearest" });
+      }, 0);
+    };
 }
 // ----- free tables -----
 let selT = -1,
