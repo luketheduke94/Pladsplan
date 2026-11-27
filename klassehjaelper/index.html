@@ -5202,6 +5202,9 @@ ul.wn {
 }
 
 /* ---------- fravær i dag ---------- */
+.abs-btn[hidden] {
+  display: none;
+}
 .abs-btn {
   display: flex;
   align-items: center;
@@ -5210,7 +5213,7 @@ ul.wn {
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 12px;
-  border: 1px dashed var(--line2);
+  border: 1px solid var(--line2);
   background: var(--card);
   color: var(--ink2);
   cursor: pointer;
@@ -6178,8 +6181,13 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.8.0";
+const KH_VERSION = "2.8.1";
 const KH_NEWS = [
+  [
+    "2.8.1",
+    "december 2026",
+    ["🚪 Knappen \"Fravær i dag\" under klassen kan nu ses med det samme, når Klassehjælper åbnes."],
+  ],
   [
     "2.8.0",
     "december 2026",
@@ -7070,6 +7078,17 @@ setInterval(() => {
 document.addEventListener("click", (e) => {
   if (e.target.closest("[data-absedit]")) absentModal();
 });
+// Knappen skal kunne ses fra start
+renderAbsentBtn();
+// …og opdateres, når elevlisten ændres
+if (typeof renderNames === "function") {
+  const _renderNames = renderNames;
+  renderNames = function () {
+    const r = _renderNames.apply(this, arguments);
+    renderAbsentBtn();
+    return r;
+  };
+}
 
 </script>
     <script>
