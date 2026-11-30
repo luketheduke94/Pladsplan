@@ -4384,13 +4384,9 @@ label.chip-btn input[type="file"] {
   cursor: grab;
 }
 .dmod.dragging {
-  opacity: 0.35;
-}
-.dmod.drop-l {
-  box-shadow: -5px 0 0 0 #ff7a59, var(--shadow);
-}
-.dmod.drop-r {
-  box-shadow: 5px 0 0 0 #ff7a59, var(--shadow);
+  opacity: 0.45;
+  outline: 3px dashed #ff7a59;
+  outline-offset: 2px;
 }
 .dm-ghost {
   position: fixed;
@@ -6273,6 +6269,25 @@ ul.wn {
   font-size: 14px;
 }
 
+/* fri placering: modulerne ligger frit i 12 kolonner og glider på plads, når et andet flyttes */
+.dash.free {
+  display: block;
+  position: relative;
+}
+.dash.free > .dmod {
+  position: absolute;
+  margin: 0;
+  box-sizing: border-box;
+  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease;
+}
+.dash.free.noanim > .dmod,
+body.dm-resizing .dash.free > .dmod {
+  transition: none;
+}
+.dash.free > .empty-s {
+  position: static;
+}
+
 </style>
     <style>
 /* ============================================================
@@ -7179,8 +7194,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.20.0";
+const KH_VERSION = "2.21.0";
 const KH_NEWS = [
+  [
+    "2.21.0",
+    "december 2026",
+    [
+      "🧩 I timen kan du nu lægge modulerne præcis, hvor du vil: tag fat i overskriften og træk modulet hen i en hvilken som helst kolonne – fx Word of the day ved siden af Ugens dukse. De andre moduler glider til side, mens du trækker, og placeringen bliver husket. Fortryd virker også.",
+    ],
+  ],
   [
     "2.20.0",
     "december 2026",
@@ -7507,7 +7529,8 @@ function day(d = today()) {
 /* ---------- fortryd ---------- */
 const undoStack = [];
 function checkpoint() {
-  undoStack.push(JSON.stringify({ cur: DB.cur, c: cls() }));
+  // modulernes placering i "I timen" kan også fortrydes
+  undoStack.push(JSON.stringify({ cur: DB.cur, c: cls(), mods: DB.dash && DB.dash.mods }));
   if (undoStack.length > 60) undoStack.shift();
   $("btnUndo").disabled = false;
 }
@@ -7517,8 +7540,10 @@ function undo() {
   const o = JSON.parse(s);
   DB.classes[o.cur] = o.c;
   DB.cur = o.cur;
+  if (o.mods && DB.dash) DB.dash.mods = o.mods;
   save();
   renderAll();
+  if (o.mods && typeof renderDash === "function" && curTab === "timen") renderDash();
   toast("Fortrudt.");
   $("btnUndo").disabled = !undoStack.length;
 }
@@ -16779,60 +16804,120 @@ function renderDash() {
     `<button class="dp-chip dp-reset" data-dreset title="Vis kun de fire grundmoduler igen">↺ Enkel opsætning</button>`;
   host.innerHTML = vis
     .map(
-      (
-        [m, i],
-        k,
-      ) => `<div class="card dmod ${m.h ? "fixh" : ""}" style="grid-column:span ${m.w};${m.h ? `height:${m.h}px` : ""}" data-mi="${i}">
+      ([m, i]) => `<div class="card dmod ${m.h ? "fixh" : ""}" style="${m.h ? `height:${m.h}px` : ""}" data-mi="${i}">
         <span class="dm-grip" title="Træk for at flytte modulet">⠿</span>
         <span class="dm-resize" title="Træk for at ændre størrelsen · dobbeltklik for at nulstille højden"></span>
         <div class="dm-tools"><span class="dm-name">${MOD_INFO[m.t].i} ${MOD_INFO[m.t].n}</span>
-          <button data-dm="left" title="Flyt til venstre" ${k ? "" : "disabled"}>◀</button>
-          <button data-dm="right" title="Flyt til højre" ${k < vis.length - 1 ? "" : "disabled"}>▶</button>
+          <button data-dm="left" title="Flyt en kolonne til venstre">◀</button>
+          <button data-dm="right" title="Flyt en kolonne til højre">▶</button>
           <button data-dm="wide" title="Gør bredere/smallere">↔ ${m.w}/12</button>
           <button data-dm="del" title="Gem modulet væk" class="dm-x">✕</button></div>
         <div class="dm-body" id="${modId(m.t)}"></div></div>`,
     )
     .join("");
   if (!vis.length)
-    host.innerHTML = `<div class="card empty-s" style="grid-column:span 12;padding:40px;text-align:center">Vælg de moduler, du vil se, i linjen ovenfor.</div>`;
+    host.innerHTML = `<div class="card empty-s" style="padding:40px;text-align:center">Vælg de moduler, du vil se, i linjen ovenfor.</div>`;
   vis.forEach(([m]) => WIDGETS[m.t].f($(modId(m.t)), false));
   dashMasonry();
   $("btnDashEdit").classList.toggle("on", dashEdit);
   $("btnDashEdit").textContent = dashEdit ? "✓ Færdig" : "↔ Størrelser";
 }
-// Murværk: hvert modul får en rækkehøjde, der passer til dets indhold, og følger med, når indholdet ændrer sig
-const DASH_ROW = 4,
-  DASH_GAP = 16;
-const dashRO =
-  typeof ResizeObserver === "function"
-    ? // højden sættes i næste billede, så ResizeObserver ikke løber i ring (advarsel i Chrome)
-      new ResizeObserver((ents) =>
-        requestAnimationFrame(() => ents.forEach((en) => dashSpan(en.target))),
-      )
-    : null;
-function dashSpan(card) {
-  const h = card.getBoundingClientRect().height;
-  if (!h) return;
-  card.style.gridRowEnd = "span " + Math.max(1, Math.ceil((h + DASH_GAP) / DASH_ROW));
+// Fri placering: hvert modul har en kolonne (x, 0–11) og en ønsket lodret plads (y).
+// Modulerne lægges i rækkefølge efter y og "falder" så højt op som muligt i deres kolonner,
+// så der ikke opstår tomme huller. Moduler uden x får den kolonne, hvor de kan ligge højest.
+const DASH_GAP = 16,
+  DASH_NARROW = 700;
+let dashOver = null, // midlertidig placering under træk: {mi, x, y}
+  dashLast = [];
+function dashNarrow() {
+  return $("dash").clientWidth < DASH_NARROW;
 }
-function dashMasonry() {
+function dashLayout() {
   const host = $("dash");
-  if (!dashRO) return;
-  host.classList.add("masonry");
-  host.querySelectorAll(".dmod").forEach((c) => {
-    dashSpan(c);
-    dashRO.observe(c);
+  if (!host || !host.classList.contains("free")) return [];
+  const W = host.clientWidth;
+  if (!W) return [];
+  const narrow = W < DASH_NARROW,
+    unit = (W - DASH_GAP * 11) / 12,
+    M = dashCfg().mods;
+  const its = [...host.querySelectorAll(":scope > .dmod")].map((c, k) => {
+    const mi = +c.dataset.mi,
+      m = M[mi],
+      o = dashOver && dashOver.mi === mi ? dashOver : null;
+    return {
+      c, mi, k,
+      w: narrow ? 12 : clamp(m.w || 6, 3, 12),
+      x: o ? o.x : m.x,
+      y: o ? o.y : m.y == null ? 1e7 + k : m.y,
+    };
+  });
+  its.sort((a, b) => a.y - b.y || (a.x ?? 99) - (b.x ?? 99) || a.k - b.k);
+  // hvert modul lægges på den højeste ledige plads i sine kolonner – også i et hul under et lavere modul
+  const placed = [];
+  const fits = (x, w, y, h) =>
+    placed.every((p) => x + w <= p.x || p.x + p.w <= x || y + h + DASH_GAP <= p.y || p.y + p.h + DASH_GAP <= y);
+  const lowest = (x, w, h) => {
+    const ys = [0, ...placed.map((p) => p.y + p.h + DASH_GAP)].sort((a, b) => a - b);
+    return ys.find((y) => fits(x, w, y, h));
+  };
+  its.forEach((it) => {
+    it.c.style.width = it.w * unit + (it.w - 1) * DASH_GAP + "px";
+    const h = it.c.offsetHeight;
+    let x, y;
+    if (narrow || it.x == null) {
+      x = 0;
+      y = lowest(0, it.w, h);
+      if (!narrow)
+        for (let i = 1; i <= 12 - it.w; i++) {
+          const yy = lowest(i, it.w, h);
+          if (yy < y) (x = i), (y = yy);
+        }
+    } else {
+      x = clamp(it.x, 0, 12 - it.w);
+      y = lowest(x, it.w, h);
+    }
+    it.c.style.left = x * (unit + DASH_GAP) + "px";
+    it.c.style.top = y + "px";
+    placed.push({ x, w: it.w, y, h });
+    it.lx = x;
+    it.ly = y;
+  });
+  const sky = placed.map((p) => p.y + p.h + DASH_GAP);
+  host.style.height = Math.max(0, ...sky) - DASH_GAP + "px";
+  dashLast = its;
+  return its;
+}
+// gem den placering, man ser, så den ligger fast næste gang
+function dashCommit() {
+  const M = dashCfg().mods,
+    narrow = dashNarrow();
+  dashLast.forEach((it) => {
+    const m = M[it.mi];
+    if (!narrow) m.x = it.lx;
+    m.y = it.ly;
   });
 }
-// flyt modulet fra plads "from" til lige før/efter modulet på plads "to" (pladser i den fulde liste)
-function dashMove(from, to, after) {
-  const M = dashCfg().mods;
-  if (from === to) return;
-  const m = M.splice(from, 1)[0];
-  let j = to > from ? to - 1 : to;
-  if (after) j++;
-  M.splice(j, 0, m);
+let dashRaf = 0;
+function dashQueue() {
+  if (dashRaf) return;
+  // højden sættes i næste billede, så ResizeObserver ikke løber i ring (advarsel i Chrome)
+  dashRaf = requestAnimationFrame(() => {
+    dashRaf = 0;
+    dashLayout();
+  });
 }
+const dashRO = typeof ResizeObserver === "function" ? new ResizeObserver(dashQueue) : null;
+function dashMasonry() {
+  const host = $("dash");
+  host.classList.add("free", "noanim");
+  dashLayout();
+  if (dashRO) {
+    dashRO.observe(host);
+    host.querySelectorAll(".dmod").forEach((c) => dashRO.observe(c));
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => host.classList.remove("noanim")));
+}
+addEventListener("resize", dashQueue);
 // moduler, der tegnes igen hver gang noget ændrer sig (resten tegnes kun, når siden vises)
 function dashRerenderLive() {
   ["prog", "speak", "noise", "timer"].forEach(
@@ -16860,6 +16945,8 @@ document.addEventListener("click", async (e) => {
     if (!m.off) {
       D.mods.splice(D.mods.indexOf(m), 1);
       D.mods.push(m);
+      m.x = null;
+      m.y = 1e9; // nederst, i den kolonne hvor der er bedst plads
     }
     save();
     renderDash();
@@ -16874,43 +16961,27 @@ document.addEventListener("click", async (e) => {
   const D = dashCfg();
   const i = +b.closest("[data-mi]").dataset.mi;
   const m = D.mods[i];
-  const vis = D.mods.filter((x) => !x.off);
-  const k = vis.indexOf(m);
   checkpoint();
-  if (b.dataset.dm === "left" && k > 0) dashMove(i, D.mods.indexOf(vis[k - 1]), false);
-  if (b.dataset.dm === "right" && k < vis.length - 1) dashMove(i, D.mods.indexOf(vis[k + 1]), true);
+  if (b.dataset.dm === "left" || b.dataset.dm === "right") {
+    dashCommit();
+    m.x = clamp((m.x || 0) + (b.dataset.dm === "left" ? -1 : 1), 0, 12 - m.w);
+  }
   if (b.dataset.dm === "wide") m.w = WIDTHS[(WIDTHS.indexOf(m.w) + 1) % WIDTHS.length];
   if (b.dataset.dm === "del") m.off = true;
   save();
   renderDash();
 });
 /* træk og slip med mus eller finger: tag fat i håndtaget ⠿ eller i modulets overskrift.
+   Modulet kan lægges i en hvilken som helst kolonne; de andre flytter sig til side, mens man trækker.
    Bygget med pointer-hændelser, så det også virker på en interaktiv tavle. */
 let dashDrag = null;
-function dropSide(card, x) {
-  const r = card.getBoundingClientRect();
-  return x > r.left + r.width / 2;
-}
-function dashClearMarks() {
-  document
-    .querySelectorAll(".dmod.drop-l,.dmod.drop-r")
-    .forEach((c) => c.classList.remove("drop-l", "drop-r"));
-}
 $("dash").addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   const h = e.target.closest(".dm-grip, .dmod .wh h3, .dm-tools .dm-name");
   const card = h && h.closest(".dmod");
   if (!card) return;
   e.preventDefault();
-  dashDrag = {
-    card,
-    mi: +card.dataset.mi,
-    x0: e.clientX,
-    y0: e.clientY,
-    on: false,
-    ghost: null,
-    id: e.pointerId,
-  };
+  dashDrag = { card, mi: +card.dataset.mi, x0: e.clientX, y0: e.clientY, on: false, ghost: null };
 });
 document.addEventListener("pointermove", (e) => {
   const D = dashDrag;
@@ -16918,47 +16989,69 @@ document.addEventListener("pointermove", (e) => {
   if (!D.on) {
     if (Math.hypot(e.clientX - D.x0, e.clientY - D.y0) < 6) return;
     D.on = true;
+    // det, man ser nu, bliver udgangspunktet for alle moduler
+    D.undo = JSON.stringify(dashCfg().mods);
+    dashCommit();
     const r = D.card.getBoundingClientRect();
     D.dx = D.x0 - r.left;
     D.dy = D.y0 - r.top;
     D.ghost = D.card.cloneNode(true);
-    D.ghost.removeAttribute("id");
     D.ghost.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
     D.ghost.className = "card dmod dm-ghost";
-    D.ghost.style.width = r.width + "px";
-    D.ghost.style.height = Math.min(r.height, 260) + "px";
+    D.ghost.style.cssText = `width:${r.width}px;height:${Math.min(r.height, 260)}px`;
     document.body.appendChild(D.ghost);
     D.card.classList.add("dragging");
     document.body.classList.add("dm-dragging");
   }
   D.ghost.style.transform = `translate(${e.clientX - D.dx}px, ${e.clientY - D.dy}px) rotate(1.5deg)`;
-  dashClearMarks();
-  const t = document.elementFromPoint(e.clientX, e.clientY);
-  const card = t && t.closest("#dash .dmod");
-  D.target = null;
-  if (card && card !== D.card) {
-    D.target = card;
-    D.after = dropSide(card, e.clientX);
-    card.classList.add(D.after ? "drop-r" : "drop-l");
+  const host = $("dash"),
+    hr = host.getBoundingClientRect(),
+    unit = (hr.width - DASH_GAP * 11) / 12,
+    w = dashNarrow() ? 12 : dashCfg().mods[D.mi].w;
+  const x = clamp(Math.round((e.clientX - D.dx - hr.left) / (unit + DASH_GAP)), 0, 12 - w);
+  // slipper man på den øverste halvdel af et modul i de samme kolonner, tager man dets plads
+  const gy = e.clientY - D.dy - hr.top,
+    narrow = dashNarrow(),
+    M = dashCfg().mods;
+  let y = gy - 1;
+  host.querySelectorAll(":scope > .dmod").forEach((c) => {
+    const mi = +c.dataset.mi,
+      m = M[mi];
+    if (mi === D.mi || m.y == null) return;
+    const ox = narrow ? 0 : m.x,
+      ow = narrow ? 12 : m.w;
+    if (ox + ow <= x || x + w <= ox) return;
+    if (gy < m.y + c.offsetHeight / 2) y = Math.min(y, m.y - 1);
+  });
+  if (!D.o || D.o.x !== x || Math.abs(D.o.y - y) > 12) {
+    D.o = dashOver = { mi: D.mi, x, y };
+    dashLayout();
   }
   // rul siden, når man trækker mod kanten
   if (e.clientY < 60) window.scrollBy(0, -14);
   if (e.clientY > innerHeight - 60) window.scrollBy(0, 14);
 });
-function dashDragEnd() {
+function dashDragEnd(e) {
   const D = dashDrag;
   dashDrag = null;
   if (!D || !D.on) return;
   if (D.ghost) D.ghost.remove();
   document.body.classList.remove("dm-dragging");
-  dashClearMarks();
   D.card.classList.remove("dragging");
-  if (D.target) {
+  const cancel = e && e.type === "pointercancel";
+  if (!cancel && dashOver) {
+    dashLayout();
+    const M = dashCfg().mods,
+      now = JSON.stringify(M);
+    // fortryd skal kunne hente placeringen fra før trækket
+    dashCfg().mods = JSON.parse(D.undo);
     checkpoint();
-    dashMove(D.mi, +D.target.dataset.mi, D.after);
+    dashCfg().mods = JSON.parse(now);
+    dashCommit();
     save();
-    renderDash();
   }
+  dashOver = null;
+  dashLayout();
 }
 document.addEventListener("pointerup", dashDragEnd);
 /* størrelse: træk i hjørnet nederst til højre – bredden følger sidens 12 kolonner */
@@ -16970,7 +17063,6 @@ $("dash").addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   const card = h.closest(".dmod");
   const host = $("dash").getBoundingClientRect();
-  const gap = parseFloat(getComputedStyle($("dash")).columnGap) || 16;
   const r = card.getBoundingClientRect();
   dashRs = {
     card,
@@ -16979,9 +17071,10 @@ $("dash").addEventListener("pointerdown", (e) => {
     top: r.top,
     h0: r.height,
     y0: e.clientY,
-    unit: (host.width - gap * 11) / 12,
-    gap,
+    unit: (host.width - DASH_GAP * 11) / 12,
+    gap: DASH_GAP,
     moved: false,
+    w0: dashCfg().mods[+card.dataset.mi].w,
   };
   document.body.classList.add("dm-resizing");
 });
@@ -16989,8 +17082,11 @@ document.addEventListener("pointermove", (e) => {
   const R = dashRs;
   if (!R) return;
   const span = clamp(Math.round((e.clientX - R.left + R.gap) / (R.unit + R.gap)), 3, 12);
-  R.card.style.gridColumn = "span " + span;
-  R.span = span;
+  if (span !== R.span) {
+    R.span = span;
+    dashCfg().mods[R.mi].w = span;
+    dashLayout();
+  }
   if (Math.abs(e.clientY - R.y0) > 8 || R.moved) {
     R.moved = true;
     R.hh = Math.max(140, Math.round(e.clientY - R.top));
@@ -17006,6 +17102,7 @@ document.addEventListener("pointerup", () => {
   document.body.classList.remove("dm-resizing");
   delete R.card.dataset.size;
   const m = dashCfg().mods[R.mi];
+  m.w = R.w0;
   checkpoint();
   if (R.span) m.w = R.span;
   if (R.moved) m.h = R.hh;
