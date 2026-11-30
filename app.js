@@ -6149,8 +6149,14 @@ window.PP = {
     return c ? c.students.slice() : null;
   },
   // Lav en plan for klassen (bruges af Klassehjælpers eksempelklasse). Svarer med en fejltekst eller "".
-  async generate(id) {
+  async generate(id, opt) {
     if (id && !this.select(id)) return "Klassen findes ikke";
+    // eksempelklassen: planen starter i denne uge, så der er noget at vise med det samme
+    if (opt && opt.thisWeek) {
+      const t = isoWeek(new Date());
+      C.weeks.startW = t.w;
+      C.weeks.startY = t.y;
+    }
     await generate(null);
     const w = $("genResult").querySelector(".warnbox");
     if (w) return w.textContent;
