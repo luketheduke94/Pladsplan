@@ -6042,6 +6042,29 @@ ul.wn {
   min-height: 34px;
 }
 
+/* ---------- privatliv ---------- */
+.priv-box {
+  background: var(--soft);
+  border-left: 4px solid var(--c);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 10px 0;
+  text-align: left;
+}
+.priv-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+.priv h3 {
+  margin: 14px 0 4px;
+  font-size: 15px;
+}
+.priv p,
+.priv ul {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
 </style>
     <style>
 /* ============================================================
@@ -6661,7 +6684,9 @@ main a {
                   Dine data gemmes på din egen computer – i browseren eller i en fil, du vælger
                   under 📁 Fil. Intet sendes til internettet. Navne, fravær og hvem der har haft
                   ordet er personoplysninger, så brug kun programmet på din egen computer.
+                  Gammel historik ryddes op af sig selv.
                 </p>
+                <button class="b soft" onclick="privacyModal()">🔒 Privatliv og sletning</button>
               </div>
             </div>
             <div class="card" id="elevOverblik" style="margin-top: 16px"></div>
@@ -6945,8 +6970,18 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.18.0";
+const KH_VERSION = "2.19.0";
 const KH_NEWS = [
+  [
+    "2.19.0",
+    "december 2026",
+    [
+      "🔒 Ny side om privatliv under ⚙️ Indstillinger: hvor dine data gemmes, hvilke moduler der bruger internettet (ingen sender elevdata), og hvordan du sletter.",
+      "🧽 Automatisk oprydning: fravær og vikarbeskeder slettes efter 14 dage, og hvem der har haft ordet, dagens programmer og dukse-vikarer efter 60 dage.",
+      "🧹 \"Afslut skoleåret\" sletter al historik for en klasse, og \"Slet alle mine data\" fjerner alt fra browseren.",
+      "🛡️ Sikkerhed: tekst fra nyhedsfeeds, indlæste planer og navne kan ikke længere køre som kode på siden.",
+    ],
+  ],
   [
     "2.18.0",
     "december 2026",
@@ -7236,6 +7271,7 @@ const cls = () => DB.classes[DB.cur];
 // FILE.mode = true: alt gemmes i en fil på computeren, og intet ligger i browseren
 const FILE = { mode: false, handle: null, timer: null, busy: false, again: false, open: false };
 function save() {
+  if (window.__khWiped) return; // alt er slettet – intet gemmes igen før genindlæsning
   if (FILE.mode) return fileSaveSoon();
   try {
     localStorage.setItem(CFG.storeKey, JSON.stringify(DB));
@@ -7271,10 +7307,28 @@ function undo() {
 }
 
 /* ---------- beskeder og vinduer ---------- */
+// Beskeder må kun indeholde lidt formatering (<b>, <i>, <br>, <small>) – alt andet bliver til ren tekst,
+// så navne eller tekst udefra (fx fra en indlæst plan) aldrig kan køre som kode.
+function safeMsg(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html == null ? "" : html}</div>`, "text/html");
+  const OK = new Set(["B", "STRONG", "I", "EM", "BR", "SMALL"]);
+  const walk = (n) =>
+    [...n.childNodes]
+      .map((c) => {
+        if (c.nodeType === 3) return esc(c.nodeValue);
+        if (c.nodeType !== 1) return "";
+        const tag = c.tagName;
+        if (tag === "BR") return "<br>";
+        const inner = walk(c);
+        return OK.has(tag) ? `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>` : inner;
+      })
+      .join("");
+  return walk(doc.body.firstChild || doc.body);
+}
 function toast(msg, kind = "ok", ms = 3200) {
   const d = document.createElement("div");
   d.className = kind === "warn" ? "warnbox" : kind === "info" ? "infobox" : "okbox";
-  d.innerHTML = msg;
+  d.innerHTML = safeMsg(msg);
   $("toast").appendChild(d);
   while ($("toast").children.length > 2) $("toast").firstChild.remove();
   setTimeout(() => d.remove(), ms);
@@ -7315,7 +7369,7 @@ function textBox(msg, val = "", okText = "OK", ph = "") {
 function confirmBox(msg, okText = "OK") {
   return new Promise((res) => {
     const m = openModal(
-      `<p style="font-size:15px;margin:4px 0 18px">${msg}</p><div class="row" style="justify-content:flex-end"><button class="b ghost" data-x="0">Annullér</button><button class="b primary" data-x="1">${okText}</button></div>`,
+      `<p style="font-size:15px;margin:4px 0 18px">${safeMsg(msg)}</p><div class="row" style="justify-content:flex-end"><button class="b ghost" data-x="0">Annullér</button><button class="b primary" data-x="1">${okText}</button></div>`,
       "small",
     );
     m.onclick = (e) => {
@@ -9507,7 +9561,7 @@ function vikarSheet() {
       <label class="chk"><input type="checkbox" data-vk="course" checked> 🗺️ Fra forløbsplanen (lektier og beskeder)</label>
     </div>
     <label class="field" style="margin-top:10px"><span>Besked til vikaren</span><textarea id="vkNote" rows="4" style="width:100%" placeholder="fx Klassen kender reglerne for gruppearbejde. Hjælp gerne Bo i gang.">${esc(D.vikar || "")}</textarea></label>
-    <p class="small muted" style="margin:4px 0 0">Husk: kun fornavne og ingen følsomme oplysninger om eleverne.</p>
+    <p class="small muted" style="margin:4px 0 0">🔒 Kun fornavne og ingen følsomme oplysninger om eleverne. Beskeden slettes automatisk efter ${KEEP_SHORT} dage.</p>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="b ghost" data-x="0">Annullér</button><button class="b show" data-x="1">🖨 Udskriv</button></div>`,
   );
   m.onclick = async (e) => {
@@ -14066,6 +14120,7 @@ function editItem(it, isNew) {
     <div class="edit-grid">${FIELDS.map(([k, ico, lbl]) => `<label class="field"><span>${ico} ${lbl}</span><textarea data-ef="${k}" class="short" spellcheck="false">${esc(it[k].map((x) => x.split("\n").map((l, j) => (j ? "  " + l : l)).join("\n")).join("\n"))}</textarea></label>`).join("")}
     <label class="field"><span>🔗 Links</span><textarea data-ef="links" class="short" placeholder="Navn https://…">${esc(it.links.map((u) => (it.ln && it.ln[u] ? it.ln[u] + " " : "") + u).join("\n"))}</textarea></label></div>
     ${fmEditHtml(it, course())}
+    ${PRIV_NOTE}
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="b ghost" data-x="0">Annullér</button><button class="b save" data-x="1">Gem</button></div>`,
     "wide",
   );
@@ -15098,7 +15153,7 @@ function kmHtml() {
       <h4 style="margin:14px 0 6px">📌 Til næste gang</h4>
       ${live ? `<textarea data-kmf="next" rows="2" placeholder="Det vi følger op på næste gang – ét punkt pr. linje">${esc((m.next || []).join("\n"))}</textarea>` : (m.next || []).length ? `<ul>${m.next.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="small muted">Intet.</p>'}
       ${live ? `<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="icon-btn sm" data-km="delMeet" title="Slet mødet">🗑</button><button class="b save" data-km="finish">✓ Afslut mødet</button></div>` : ""}
-      <p class="small muted" style="margin:10px 0 0">Skriv ikke følsomme oplysninger om enkelte elever i referatet.</p></div>`;
+      <p class="small muted" style="margin:10px 0 0">🔒 Skriv ikke følsomme oplysninger om enkelte elever i referatet. Afsluttede møder kan slettes under ⚙️ → 🔒 Privatliv (Afslut skoleåret).</p></div>`;
   }
   h += `</div><div>`;
   // postkasse
@@ -15339,6 +15394,170 @@ $("klBody").addEventListener("click", async (e) => {
   save();
   renderKlasse();
 });
+
+</script>
+    <script>
+"use strict";
+/* ================= PRIVATLIV =================
+   - Kort besked om privatliv (startguiden, fritekstfelter og siden "🔒 Privatliv" under ⚙️ Indstillinger)
+   - Automatisk oprydning: fravær og vikarbeskeder efter 14 dage, dagens historik efter 60 dage
+   - "🧹 Afslut skoleåret" (historik for én klasse) og "Slet alle mine data" */
+
+const PRIV_SHORT =
+  "Brug kun fornavne, og skriv ikke diagnoser, helbred, familieforhold eller andre fortrolige oplysninger. Klassehjælper er ikke en elevjournal.";
+const PRIV_NOTE = `<p class="priv-note small">🔒 ${PRIV_SHORT}</p>`;
+const KEEP_SHORT = 14; // fravær og vikarbeskeder
+const KEEP_LONG = 60; // hvem tog ordet, dagens program, dukse-vikarer, tællinger af roller
+
+const ageDays = (k) => Math.round((keyDate(today()) - keyDate(k)) / 864e5);
+// Rydder gammel historik i alle klasser. Køres ved opstart (højst én gang om dagen).
+function privacyCleanup(force) {
+  if (!force && DB.cleaned === today()) return 0;
+  let n = 0;
+  (DB.classes || []).forEach((c) => {
+    Object.keys(c.days || {}).forEach((k) => {
+      const a = ageDays(k);
+      if (!(a > 0)) return;
+      const D = c.days[k];
+      if (a > KEEP_LONG) {
+        delete c.days[k];
+        n++;
+        return;
+      }
+      if (a > KEEP_SHORT) {
+        if ((D.absent && D.absent.length) || D.vikar) n++;
+        D.absent = [];
+        delete D.vikar;
+      }
+    });
+    const duk = c.duk;
+    if (duk && duk.sub)
+      Object.keys(duk.sub).forEach((k) => {
+        if (/^\d{4}-\d\d-\d\d$/.test(k) && ageDays(k) > KEEP_LONG) {
+          delete duk.sub[k];
+          n++;
+        }
+      });
+    const G = c.groups;
+    if (G && G.roleSeen)
+      Object.keys(G.roleSeen).forEach((k) => {
+        const d = k.slice(0, 10);
+        if (/^\d{4}-\d\d-\d\d$/.test(d) && ageDays(d) > KEEP_LONG) delete G.roleSeen[k];
+      });
+  });
+  DB.cleaned = today();
+  save();
+  return n;
+}
+// Slut på skoleåret: al historik for klassen fjernes (elever, forløb, grupper og pladsplan bliver)
+async function endSchoolYear() {
+  const c = cls();
+  if (
+    !(await confirmBox(
+      `<b>Afslut skoleåret for ${esc(c.name)}?</b><br>Al historik slettes: fravær, hvem der har haft ordet, dagens programmer, vikarbeskeder, dukse-vikarer, grupperoller, klassemøder, punkter fra eleverne og elevsamtaler.<br>Elever, forløb, grupper og pladsplanen bliver. Det kan fortrydes med ↶ Fortryd, indtil du lukker Klassehjælper.`,
+      "🧹 Slet historikken",
+    ))
+  )
+    return;
+  checkpoint();
+  c.days = {};
+  if (c.groups) {
+    c.groups.roleLog = {};
+    c.groups.roleSeen = {};
+    c.groups.hist = {};
+  }
+  if (c.kl) c.kl = { meetings: [], inbox: [], talks: { done: {}, from: today(), rounds: [], guide: (c.kl.talks && c.kl.talks.guide) || undefined } };
+  if (c.duk) c.duk.sub = {};
+  save();
+  renderAll();
+  toast(`Historikken for ${esc(c.name)} er slettet 🧹`);
+}
+// Alt slettes fra denne browser (og forbindelsen til en fil glemmes – selve filen bliver liggende)
+function deleteAllModal() {
+  const m = openModal(
+    `<h2 style="margin-top:0">🗑 Slet alle mine data</h2>
+    <p>Alle klasser, elever, pladsplaner, grupper, forløb og indstillinger slettes fra Klassehjælper i denne browser. <b>Det kan ikke fortrydes.</b></p>
+    <p class="small muted">Har du gemt en kopi (📁 Fil → Gem mine data) eller arbejder du i en fil på computeren, bliver den fil liggende – den skal du selv slette, hvis du vil.</p>
+    <label class="field"><span>Skriv <b>SLET</b> for at bekræfte</span><input id="delAllTxt" autocomplete="off"></label>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="b ghost" data-x="0">Annullér</button><button class="b danger" data-x="1">🗑 Slet alt</button></div>`,
+  );
+  m.onclick = async (e) => {
+    const b = e.target.closest("[data-x]");
+    if (!b) return;
+    if (b.dataset.x === "0") return closeModal();
+    if ($("delAllTxt").value.trim().toUpperCase() !== "SLET") return toast("Skriv SLET for at bekræfte.", "warn");
+    try {
+      if (ppWin && ppWin.PP.setLocal) ppWin.PP.setLocal(false);
+    } catch (e) {}
+    try {
+      if (typeof khIdb === "function") await khIdb("readwrite", (s) => s.delete(handleKey()));
+    } catch (e) {}
+    try {
+      [CFG.storeKey, "kh_theme", "pp_q3d", "pp_anim", "pp_big3d"].forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
+    window.__khWiped = true; // intet må gemmes igen, før siden er genindlæst
+    closeModal();
+    location.reload();
+  };
+}
+// Siden "🔒 Privatliv"
+function privacyModal() {
+  const fileMode = typeof FILE !== "undefined" && FILE.mode;
+  const m = openModal(
+    `<h2 style="margin-top:0">🔒 Privatliv og dine data</h2>
+    <div class="priv">
+      <h3>Hvor gemmes dine data?</h3>
+      <p>${
+        fileMode
+          ? "Dine data gemmes i <b>en fil på din computer</b> (se 📁 Fil). Intet gemmes i browseren."
+          : "Dine data gemmes <b>i din browser på denne computer</b> (localStorage). De sendes ikke til nogen server, og andre kan ikke se dem – men alle, der bruger samme computer og browserprofil, kan."
+      } Data gemmes ikke krypteret, så brug din egen, låste computerkonto.</p>
+      <h3>Hvad må du skrive?</h3>
+      <p>${PRIV_SHORT} Brug ikke fravær her som skolens officielle fraværsregistrering.</p>
+      <h3>Kopier og filer</h3>
+      <p>En kopi (📁 Fil → Gem mine data) indeholder dine elevers navne. Opbevar den sikkert (fx på din egen computer eller skolens drev), og slet den, når du ikke skal bruge den længere. Send den ikke med mail.</p>
+      <h3>Forbindelser til internettet</h3>
+      <p>Klassehjælper virker uden internet. Nogle få moduler henter noget udefra – <b>ingen af dem sender elevdata</b>:</p>
+      <ul>
+        <li>🌤️ <b>Vejr</b>: Open-Meteo (bynavnet, du skriver)</li>
+        <li>📰 <b>Nyheder</b>: DR/BBC – evt. via de åbne mellemled allorigins.win, corsproxy.io eller rss2json.com</li>
+        <li>🗺️ <b>Forløb</b>: et offentligt Google Docs-link, hvis du selv indsætter et</li>
+        <li>🆕 <b>Opdateringer</b>: tjek af nyeste version på GitHub (luketheduke94.github.io)</li>
+        <li>🔗 Links, du selv klikker på (fx YouTube eller skolens ferieplan), åbner i et nyt vindue</li>
+      </ul>
+      <p class="small muted">Slå et modul fra under ⚙️ Indstillinger, hvis du ikke vil bruge det.</p>
+      <h3>Automatisk oprydning</h3>
+      <p>Fravær og vikarbeskeder slettes efter <b>${KEEP_SHORT} dage</b>. Hvem der har haft ordet, dagens programmer og dukse-vikarer slettes efter <b>${KEEP_LONG} dage</b>. Elevsamtaler gemmer kun datoen, og den nulstilles ved en ny samtalerunde.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="b soft" data-pv="clean">🧽 Ryd op nu</button>
+        <button class="b soft" data-pv="year">🧹 Afslut skoleåret for ${esc(cls().name)}</button>
+        <span class="sp"></span>
+        <button class="b danger soft" data-pv="all">🗑 Slet alle mine data</button>
+      </div>
+      <p class="small muted" style="margin-top:14px">Skolen skal selv vurdere og godkende brugen af værktøjet efter sine egne retningslinjer for persondata.</p>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="b primary" data-pv="close">Luk</button></div>`,
+    "wide",
+  );
+  m.onclick = (e) => {
+    const b = e.target.closest("[data-pv]");
+    if (!b) return;
+    const a = b.dataset.pv;
+    if (a === "close") return closeModal();
+    if (a === "clean") {
+      const n = privacyCleanup(true);
+      return toast(n ? `Ryddet op: ${n} gamle registreringer er slettet.` : "Der var ikke noget gammelt at rydde op i.", "info");
+    }
+    if (a === "year") {
+      closeModal();
+      return endSchoolYear();
+    }
+    if (a === "all") return deleteAllModal();
+  };
+}
+// oprydning ved opstart og igen, hvis Klassehjælper står åben hen over midnat
+setTimeout(() => privacyCleanup(), 1500);
+setInterval(() => privacyCleanup(), 60 * 60 * 1000);
 
 </script>
     <script>
@@ -16573,11 +16792,8 @@ function parseFeed(xml) {
     };
   });
 }
-const plain = (h) => {
-  const d = document.createElement("div");
-  d.innerHTML = h || "";
-  return d.textContent.replace(/\s+/g, " ").trim();
-};
+// Tekst fra et nyhedsfeed: læses som ren tekst uden at billeder eller kode i feedet bliver hentet eller kørt
+const plain = (h) => new DOMParser().parseFromString(String(h || ""), "text/html").body.textContent.replace(/\s+/g, " ").trim();
 function ago(d) {
   const t = Date.parse(d);
   if (!t) return "";
@@ -18849,6 +19065,7 @@ function settingsModal() {
     <div class="row">
       <button class="b soft" data-set="guide">🧭 Start guiden igen</button>
       <button class="b soft" data-set="demo">🧪 Vis en eksempelklasse</button>
+      <button class="b soft" data-set="priv">🔒 Privatliv og dine data</button>
       <span class="sp"></span>
       <button class="b primary" data-set="close">Færdig</button>
     </div>`,
@@ -18883,6 +19100,7 @@ function settingsModal() {
     const a = b.dataset.set;
     if (a === "close") return closeModal();
     if (a === "guide") return guideStart();
+    if (a === "priv") return privacyModal();
     if (a === "demo") {
       closeModal();
       return demoClass();
@@ -19007,6 +19225,7 @@ function guideStart(step = 0, st = {}) {
       <p class="muted">Tre små trin, så er du klar til din første time. Alt bliver på din egen computer.</p>
       <label class="field"><span>1. Hvad hedder klassen?</span><input id="gName" value="${esc(st.name || "")}" placeholder="fx 6.A eller Engelsk 9. klasse"></label>
       <p class="small muted">Har du flere klasser, kan du oprette dem bagefter under ⋯ ved klassen.</p>
+      <div class="priv-box small">🔒 <b>Privatliv:</b> Klassehjælper gemmer alt lokalt på din computer – intet sendes til en server. ${PRIV_SHORT} Gemte kopier indeholder elevernes navne, så opbevar dem sikkert.</div>
       ${foot("Næste →", false)}
       <p class="small center" style="margin:10px 0 0"><a href="#" data-g="demo">Vil du hellere se en eksempelklasse først?</a></p>`;
   if (step === 1)
@@ -19014,6 +19233,7 @@ function guideStart(step = 0, st = {}) {
       <p class="muted">Ét navn pr. linje. Kopiér gerne listen fra SkoleIntra – efternavne fjernes automatisk, og elever med samme fornavn får forbogstavet fra efternavnet.</p>
       <textarea id="gNames" rows="9" placeholder="Anna&#10;Bo&#10;Kim">${esc(st.names.join("\n"))}</textarea>
       <p class="small muted" id="gCount"></p>
+      <p class="small muted" style="margin:-4px 0 8px">🔒 Kun fornavne – efternavne fjernes automatisk.</p>
       ${foot("Næste →")}`;
   if (step === 2) {
     const D = dashCfg();
