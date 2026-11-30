@@ -5737,6 +5737,311 @@ ul.wn {
   white-space: nowrap;
 }
 
+/* ---------- Klasselærer: klassemøde og elevsamtaler ---------- */
+.kl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.kl-grid > div {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 900px) {
+  .kl-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.km-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.km-head h3 {
+  margin: 0;
+}
+.km-roles {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 4px 0 12px;
+  font-size: 14px;
+}
+.km-roles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.km-agenda {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.km-pt {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--card);
+}
+.km-pt.done {
+  opacity: 0.7;
+  border-left-color: var(--save);
+}
+.km-pt.cur {
+  box-shadow: 0 0 0 2px var(--c);
+}
+.km-ph {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.km-chk {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+  background: var(--soft);
+  color: var(--deep);
+  font-weight: 800;
+  cursor: pointer;
+}
+.km-pt.done .km-chk {
+  background: var(--save);
+  border-color: var(--save);
+  color: #fff;
+}
+.km-t {
+  flex: 1;
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.km-t:hover,
+.km-t:focus {
+  border-color: var(--line);
+  background: var(--card);
+}
+.km-tools {
+  display: flex;
+  gap: 2px;
+  opacity: 0.55;
+}
+.km-pt:hover .km-tools {
+  opacity: 1;
+}
+.km-sub {
+  margin: 6px 0 0 36px;
+  padding-left: 16px;
+  font-size: 14px;
+}
+.km-add-sub input {
+  margin: 4px 0 0 36px;
+  width: calc(100% - 36px);
+  font: inherit;
+  font-size: 13px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: transparent;
+  color: var(--ink);
+}
+.km-dec {
+  margin: 6px 0 0 36px;
+  width: calc(100% - 36px);
+  font: inherit;
+  font-size: 13.5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 8px;
+  background: var(--soft);
+  color: var(--ink);
+  resize: vertical;
+}
+.km-decv {
+  margin: 6px 0 0 36px;
+  font-size: 14px;
+}
+.km-addrow {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.km-addrow input {
+  flex: 1;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+.km-card textarea[data-kmf="next"] {
+  width: 100%;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+.km-in,
+.km-arch {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  gap: 4px;
+}
+.km-in li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 4px 6px 4px 10px;
+  font-size: 14px;
+}
+/* tavlen */
+.kmb {
+  font-size: 1.15em;
+}
+.kmb-roles {
+  margin-bottom: 14px;
+  opacity: 0.85;
+}
+.kmb-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.kmb-list > li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 2px solid var(--line);
+}
+.kmb-list > li.cur {
+  border-color: var(--c, #be185d);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  transform: scale(1.02);
+}
+.kmb-list > li.done {
+  opacity: 0.55;
+}
+.kmb-n {
+  flex: none;
+  width: 1.8em;
+  height: 1.8em;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  background: var(--soft, #fdeaf3);
+  color: var(--deep, #9d174d);
+}
+.kmb-list ul {
+  margin: 6px 0 0;
+}
+.kmb-dec {
+  margin-top: 6px;
+  font-size: 0.9em;
+}
+.kmb-ctl {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+/* elevsamtaler */
+.es-bar {
+  height: 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 12%, var(--card));
+  overflow: hidden;
+}
+.es-bar i {
+  display: block;
+  height: 100%;
+  background: var(--c);
+  border-radius: 6px;
+}
+.es-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px;
+}
+.es-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+  background: var(--card);
+}
+.es-row.on {
+  background: var(--soft);
+  border-color: var(--c);
+}
+.es-row .small {
+  margin-left: auto;
+}
+.es-g {
+  margin-bottom: 10px;
+}
+.es-h {
+  width: 100%;
+  font: inherit;
+  font-weight: 800;
+  color: var(--deep);
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+}
+.es-g textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+.km-print li,
+.es-print li {
+  margin-bottom: 8px;
+}
+.es-line {
+  border-bottom: 1px solid #ccc;
+  height: 26px;
+}
+#s-laerer textarea {
+  min-height: 0;
+  height: auto;
+}
+#s-laerer .km-dec {
+  min-height: 34px;
+}
+
 </style>
     <style>
 /* ============================================================
@@ -5783,6 +6088,9 @@ ul.wn {
   --pal-elever: #9333ea;
   --pal-elever-soft: #f4ebfe;
   --pal-elever-deep: #7a22c7;
+  --pal-laerer: #be185d;
+  --pal-laerer-soft: #fdeaf3;
+  --pal-laerer-deep: #9d174d;
   --pal-fill-mode: solid;
 }
 
@@ -5820,6 +6128,14 @@ body[data-tab="forloeb"],
   --soft: var(--pal-forloeb-soft);
   --deep: var(--pal-forloeb-deep);
   --fill: var(--pal-forloeb-fill, var(--pal-forloeb));
+}
+body[data-tab="laerer"],
+#s-laerer,
+#tabs [data-t="laerer"] {
+  --c: var(--pal-laerer);
+  --soft: var(--pal-laerer-soft);
+  --deep: var(--pal-laerer-deep);
+  --fill: var(--pal-laerer-fill, var(--pal-laerer));
 }
 body[data-tab="elever"],
 #s-elever,
@@ -6121,6 +6437,10 @@ main a {
     --pal-elever-fill: #9333ea;
     --pal-elever-soft: #30213f;
     --pal-elever-deep: #e6cbff;
+    --pal-laerer: #f472b6;
+    --pal-laerer-fill: #be185d;
+    --pal-laerer-soft: #3a1a2b;
+    --pal-laerer-deep: #fbcfe8;
   }
   html[data-theme="dark"] body {
     background: var(--bg);
@@ -6192,6 +6512,10 @@ main a {
           <button data-t="forloeb">
             <span class="ico">🗺️</span
             ><span class="txt"><b>Forløb</b><small>Visuel forløbsplan</small></span>
+          </button>
+          <button data-t="laerer">
+            <span class="ico">🧭</span
+            ><span class="txt"><b>Klasselærer</b><small>Klassemøde og elevsamtaler</small></span>
           </button>
           <button data-t="elever">
             <span class="ico">🧑‍🎓</span
@@ -6279,6 +6603,22 @@ main a {
           </section>
 
           <!-- ELEVER -->
+          <section id="s-laerer">
+            <header class="page">
+              <span class="pico">🧭</span>
+              <div class="ptitle">
+                <h1>Klasselærer</h1>
+                <p>Klassemøder med dagsorden og referat – og et overblik over elevsamtalerne.</p>
+              </div>
+              <div class="pact">
+                <div class="seg" id="klSeg">
+                  <button data-kl="mode" class="on">🗣️ Klassemøde</button>
+                  <button data-kl="samtaler">💬 Elevsamtaler</button>
+                </div>
+              </div>
+            </header>
+            <div id="klBody"></div>
+          </section>
           <section id="s-elever">
             <header class="page">
               <span class="pico">🧑‍🎓</span>
@@ -6605,8 +6945,17 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.17.0";
+const KH_VERSION = "2.18.0";
 const KH_NEWS = [
+  [
+    "2.18.0",
+    "december 2026",
+    [
+      "🧭 Ny fane: Klasselærer (kan slås fra under ⚙️ Indstillinger).",
+      "🗣️ Klassemøde: dagsorden fra en skabelon, elevernes punkter fra postkassen, ordstyrer og referent (🎲 fair), aftaler pr. punkt, vis på tavlen punkt for punkt og referat til udskrift. Det, der ikke blev nået, kommer med næste gang.",
+      "💬 Elevsamtaler: tjekliste over, hvem der har haft samtale i runden (kun datoen – ingen noter), \"Hvem er den næste?\" og en spørgeguide, du kan rette og udskrive.",
+    ],
+  ],
   [
     "2.17.0",
     "december 2026",
@@ -14646,6 +14995,354 @@ document.addEventListener("click", async (e) => {
 </script>
     <script>
 "use strict";
+/* ================= KLASSELÆRER: KLASSEMØDE OG ELEVSAMTALER =================
+   Klassemøde: dagsorden (skabelon), punkter fra eleverne, beslutninger pr. punkt, "til næste gang",
+   vis på tavlen og referat til udskrift. Elevsamtaler: spørgeguide og tjekliste over, hvem der har haft
+   samtale – der gemmes ingen noter om indholdet. */
+
+const KM_STD = [
+  "Velkommen – ordstyrer og referent",
+  "Opfølgning fra sidste klassemøde",
+  "Punkter fra eleverne",
+  "Hvordan har vi det i klassen?",
+  "Eventuelt",
+];
+const ES_GUIDE = [
+  ["Trivsel", ["Hvordan har du det i klassen for tiden?", "Hvad gør dig glad, når du er i skole?", "Er der noget, der er svært eller gør dig utryg?"]],
+  ["Venner og fællesskab", ["Hvem er du mest sammen med i frikvartererne?", "Er der nogen, du gerne vil lære bedre at kende?", "Hvordan synes du, vi er gode til at passe på hinanden?"]],
+  ["Fag og læring", ["Hvilket fag er du gladest for lige nu – og hvorfor?", "Hvad synes du er svært, og hvad kunne hjælpe dig?", "Hvordan går det med lektierne?"]],
+  ["Mål", ["Hvad vil du gerne blive bedre til frem til næste samtale?", "Hvad kan jeg som lærer gøre for at hjælpe dig?"]],
+];
+function klCfg() {
+  const c = cls();
+  const K = (c.kl = c.kl || {});
+  if (!Array.isArray(K.meetings)) K.meetings = [];
+  if (!Array.isArray(K.inbox)) K.inbox = [];
+  if (!K.talks) K.talks = {};
+  const T = K.talks;
+  if (!T.done) T.done = {}; // navn → dato for samtalen i denne runde
+  if (!T.from) T.from = today();
+  if (!Array.isArray(T.rounds)) T.rounds = [];
+  if (!Array.isArray(T.guide)) T.guide = ES_GUIDE.map(([h, qs]) => ({ h, qs: qs.slice() }));
+  return K;
+}
+let klView = "mode"; // "mode" | "samtaler"
+let klArch = null; // id på et afsluttet møde, der vises
+const kmCur = () => klCfg().meetings.find((m) => !m.closed) || null;
+const kmDate = (k) => {
+  const d = keyDate(k);
+  return `${WD[d.getDay()]} ${d.getDate()}. ${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`;
+};
+function kmNew() {
+  const K = klCfg();
+  const last = K.meetings.filter((m) => m.closed).at(-1);
+  const follow = last ? [...(last.next || []), ...last.agenda.filter((a) => !a.done && !a.std).map((a) => a.t)] : [];
+  const m = {
+    id: uid(),
+    date: today(),
+    chair: "",
+    writer: "",
+    cur: 0,
+    next: [],
+    agenda: KM_STD.map((t, i) => ({ id: uid(), t, std: true, dec: "", done: false, sub: i === 1 ? follow : i === 2 ? K.inbox.map((x) => x.t) : [] })),
+  };
+  // elevernes punkter flyttes over i mødet
+  K.inbox = [];
+  K.meetings.push(m);
+  return m;
+}
+/* ---------- tegning ---------- */
+function renderKlasse() {
+  const el = $("klBody");
+  if (!el) return;
+  klCfg();
+  document.querySelectorAll("#klSeg [data-kl]").forEach((b) => b.classList.toggle("on", b.dataset.kl === klView));
+  el.innerHTML = klView === "samtaler" ? esHtml() : kmHtml();
+}
+RENDER.laerer = renderKlasse;
+function kmPoint(a, i, m, live) {
+  const subs = (a.sub || []).map((s, k) => `<li>${esc(s)}${live ? ` <button class="icon-btn xs" data-km="subdel" data-i="${i}" data-k="${k}" title="Fjern">×</button>` : ""}</li>`).join("");
+  return `<li class="km-pt ${a.done ? "done" : ""} ${live && m.cur === i ? "cur" : ""}" data-i="${i}">
+    <div class="km-ph"><button class="km-chk" data-km="done" data-i="${i}" title="${a.done ? "Ikke færdig" : "Færdig"}">${a.done ? "✓" : i + 1}</button>
+      ${live ? `<input class="km-t" data-kmf="t" data-i="${i}" value="${esc(a.t)}">` : `<b>${esc(a.t)}</b>`}
+      ${live ? `<span class="km-tools"><button class="icon-btn xs" data-km="up" data-i="${i}" title="Op">↑</button><button class="icon-btn xs" data-km="down" data-i="${i}" title="Ned">↓</button><button class="icon-btn xs" data-km="del" data-i="${i}" title="Slet punktet">🗑</button></span>` : ""}</div>
+    ${subs ? `<ul class="km-sub">${subs}</ul>` : ""}
+    ${live ? `<div class="km-add-sub"><input data-kmf="sub" data-i="${i}" placeholder="+ underpunkt (Enter)"></div>` : ""}
+    ${live ? `<textarea class="km-dec" data-kmf="dec" data-i="${i}" rows="1" placeholder="Beslutning / det vi aftalte …">${esc(a.dec || "")}</textarea>` : a.dec ? `<div class="km-decv">✅ ${esc(a.dec)}</div>` : ""}
+  </li>`;
+}
+function kmHtml() {
+  const K = klCfg(),
+    S = cls().students;
+  const m = klArch ? K.meetings.find((x) => x.id === klArch) : kmCur();
+  const arch = K.meetings.filter((x) => x.closed).reverse();
+  let h = `<div class="kl-grid"><div>`;
+  if (!m) {
+    h += `<div class="card km-empty"><h3>🗣️ Klassemøde</h3><p class="help">Start et nyt klassemøde. Dagsordenen laves ud fra en skabelon, og elevernes punkter og det, der skulle følges op på fra sidst, kommer med af sig selv.</p>
+      <button class="b fun" data-km="new">➕ Nyt klassemøde</button></div>`;
+  } else {
+    const live = !m.closed;
+    h += `<div class="card km-card"><div class="km-head"><h3>🗣️ Klassemøde · ${esc(kmDate(m.date))}</h3>${live ? "" : '<span class="chip">Afsluttet</span>'}<span class="sp"></span>
+      ${live ? `<button class="b show" data-km="board">📺 Vis på tavlen</button>` : `<button class="b soft" data-km="closeArch">← Til det aktuelle møde</button>`}
+      <button class="b soft" data-km="print">🖨 Referat</button></div>
+      <div class="km-roles">${["chair", "writer"]
+        .map((k) => {
+          const lbl = k === "chair" ? "🎤 Ordstyrer" : "✍️ Referent";
+          return live
+            ? `<label>${lbl} <select data-kmf="${k}"><option value="">–</option>${S.map((n) => `<option ${m[k] === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="icon-btn xs" data-km="draw" data-k="${k}" title="Træk tilfældigt (fair)">🎲</button></label>`
+            : `<span>${lbl}: <b>${esc(m[k] || "–")}</b></span>`;
+        })
+        .join("")}</div>
+      <ol class="km-agenda">${m.agenda.map((a, i) => kmPoint(a, i, m, live)).join("")}</ol>
+      ${live ? `<div class="km-addrow"><input id="kmNewPt" placeholder="Nyt punkt på dagsordenen …"><button class="b soft" data-km="add">➕ Tilføj</button></div>` : ""}
+      <h4 style="margin:14px 0 6px">📌 Til næste gang</h4>
+      ${live ? `<textarea data-kmf="next" rows="2" placeholder="Det vi følger op på næste gang – ét punkt pr. linje">${esc((m.next || []).join("\n"))}</textarea>` : (m.next || []).length ? `<ul>${m.next.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="small muted">Intet.</p>'}
+      ${live ? `<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="icon-btn sm" data-km="delMeet" title="Slet mødet">🗑</button><button class="b save" data-km="finish">✓ Afslut mødet</button></div>` : ""}
+      <p class="small muted" style="margin:10px 0 0">Skriv ikke følsomme oplysninger om enkelte elever i referatet.</p></div>`;
+  }
+  h += `</div><div>`;
+  // postkasse
+  h += `<div class="card km-inbox"><h3>📥 Punkter fra eleverne</h3><p class="small muted" style="margin:-4px 0 8px">Fx fra klassens postkasse. Punkterne kommer med på næste klassemøde (uden navne).</p>
+    <div class="km-addrow"><input id="kmInbox" placeholder="Fx: Fodbold i frikvarteret …"><button class="b soft" data-km="inbox">➕</button></div>
+    ${K.inbox.length ? `<ul class="km-in">${K.inbox.map((x, i) => `<li>${esc(x.t)}<button class="icon-btn xs" data-km="indel" data-i="${i}" title="Fjern">×</button></li>`).join("")}</ul>` : '<p class="small muted">Ingen punkter endnu.</p>'}
+    ${K.inbox.length && kmCur() ? `<button class="b soft sm" data-km="inmove">➡️ Læg dem på det aktuelle møde</button>` : ""}</div>`;
+  // tidligere møder
+  if (arch.length)
+    h += `<div class="card"><h3>🗂 Tidligere klassemøder</h3><ul class="km-arch">${arch
+      .map((x) => `<li><a href="#" data-kmarch="${x.id}">${esc(kmDate(x.date))}</a> <span class="small muted">· ${x.agenda.filter((a) => a.dec).length} beslutninger</span></li>`)
+      .join("")}</ul></div>`;
+  return h + `</div></div>`;
+}
+/* ---------- tavle ---------- */
+function kmBoard() {
+  const m = kmCur();
+  if (!m) return;
+  const a = m.agenda[m.cur] || m.agenda[0];
+  boardHtml(
+    `🗣️ Klassemøde <span class="bd-sub">${esc(kmDate(m.date))}</span>`,
+    `<div class="kmb">
+      <div class="kmb-roles">${m.chair ? `🎤 Ordstyrer: <b>${esc(m.chair)}</b>` : ""}${m.writer ? ` · ✍️ Referent: <b>${esc(m.writer)}</b>` : ""}</div>
+      <ol class="kmb-list">${m.agenda
+        .map(
+          (x, i) =>
+            `<li class="${i === m.cur ? "cur" : ""} ${x.done ? "done" : ""}"><span class="kmb-n">${x.done ? "✓" : i + 1}</span><div><b>${esc(x.t)}</b>${
+              i === m.cur && (x.sub || []).length ? `<ul>${x.sub.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""
+            }${x.dec ? `<div class="kmb-dec">✅ ${esc(x.dec)}</div>` : ""}</div></li>`,
+        )
+        .join("")}</ol>
+      <div class="kmb-ctl"><button class="b soft" data-kmb="prev">◀ Forrige</button><button class="b primary" data-kmb="donext">✓ Færdig – næste punkt</button><button class="b soft" data-kmb="next">Næste ▶</button></div>
+    </div>`,
+  );
+}
+$("bdGrid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kmb]");
+  if (!b) return;
+  const m = kmCur();
+  if (!m) return;
+  const n = m.agenda.length;
+  if (b.dataset.kmb === "prev") m.cur = Math.max(0, m.cur - 1);
+  if (b.dataset.kmb === "next") m.cur = Math.min(n - 1, m.cur + 1);
+  if (b.dataset.kmb === "donext") {
+    m.agenda[m.cur].done = true;
+    m.cur = Math.min(n - 1, m.cur + 1);
+  }
+  save();
+  kmBoard();
+});
+/* ---------- referat ---------- */
+function kmPrint(m) {
+  const html = `<div class="vk-sheet"><h1>Referat af klassemøde · ${esc(cls().name)}</h1><div class="vk-date">${esc(kmDate(m.date))}${m.chair ? " · Ordstyrer: " + esc(m.chair) : ""}${m.writer ? " · Referent: " + esc(m.writer) : ""}</div>
+    <ol class="km-print">${m.agenda
+      .map(
+        (a) =>
+          `<li><b>${esc(a.t)}</b>${(a.sub || []).length ? `<ul>${a.sub.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}${a.dec ? `<p>✅ <b>Aftale:</b> ${esc(a.dec)}</p>` : ""}</li>`,
+      )
+      .join("")}</ol>
+    ${(m.next || []).length ? `<h2>📌 Til næste gang</h2><ul>${m.next.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    <div class="vk-foot">Lavet med Klassehjælper</div></div>`;
+  printHtml(html, `Referat klassemøde ${cls().name} ${m.date}`);
+}
+/* ---------- elevsamtaler ---------- */
+function esHtml() {
+  const K = klCfg(),
+    T = K.talks,
+    S = cls().students;
+  const done = S.filter((n) => T.done[n]);
+  const miss = S.filter((n) => !T.done[n]);
+  const pct = S.length ? Math.round((done.length / S.length) * 100) : 0;
+  return `<div class="kl-grid"><div>
+    <div class="card"><div class="km-head"><h3>💬 Elevsamtaler</h3><span class="chip">${done.length} af ${S.length}</span><span class="sp"></span>
+      ${miss.length ? `<button class="b fun" data-es="pick">🎲 Hvem er den næste?</button>` : ""}</div>
+      <div class="es-bar"><i style="width:${pct}%"></i></div>
+      <p class="small muted" style="margin:6px 0 10px">Runden startede ${esc(kmDate(T.from))}. Sæt flueben, når samtalen er holdt. Der gemmes kun datoen – ingen noter om, hvad I talte om.</p>
+      <div class="es-list">${S.map(
+        (n) =>
+          `<label class="es-row ${T.done[n] ? "on" : ""}"><input type="checkbox" data-es="tog" data-n="${esc(n)}" ${T.done[n] ? "checked" : ""}><b>${esc(n)}</b><span class="small muted">${T.done[n] ? esc(progDayName(T.done[n])) : "mangler"}</span></label>`,
+      ).join("")}</div>
+      <div class="row" style="justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:8px"><span class="small muted">${T.rounds.length ? `Tidligere runder: ${T.rounds.length} (senest ${esc(kmDate(T.rounds.at(-1).to))})` : ""}</span>
+        <button class="b soft" data-es="newround">↺ Ny samtalerunde</button></div></div>
+    </div><div>
+    <div class="card"><div class="km-head"><h3>🧭 Spørgeguide</h3><span class="sp"></span><button class="b soft sm" data-es="print">🖨 Udskriv</button><button class="b soft sm" data-es="reset" title="Gå tilbage til standardspørgsmålene">↺ Standard</button></div>
+      <p class="small muted" style="margin:-2px 0 8px">Ret spørgsmålene, så de passer til din klasse. Ét spørgsmål pr. linje.</p>
+      ${T.guide
+        .map(
+          (g, i) =>
+            `<div class="es-g"><input class="es-h" data-esf="h" data-i="${i}" value="${esc(g.h)}"><textarea data-esf="qs" data-i="${i}" rows="${Math.max(2, g.qs.length)}">${esc(g.qs.join("\n"))}</textarea></div>`,
+        )
+        .join("")}
+      <button class="b soft sm" data-es="addg">➕ Nyt emne</button></div>
+  </div></div>`;
+}
+function esPrint() {
+  const T = klCfg().talks;
+  const html = `<div class="vk-sheet"><h1>Elevsamtale · ${esc(cls().name)}</h1><div class="vk-date">Elev: ____________________ · Dato: ____________</div>
+    ${T.guide.map((g) => `<h2>${esc(g.h)}</h2><ul class="es-print">${g.qs.map((q) => `<li>${esc(q)}<div class="es-line"></div></li>`).join("")}</ul>`).join("")}
+    <div class="vk-foot">Lavet med Klassehjælper</div></div>`;
+  printHtml(html, `Spørgeguide elevsamtale ${cls().name}`);
+}
+/* ---------- hændelser ---------- */
+$("klSeg").onclick = (e) => {
+  const b = e.target.closest("[data-kl]");
+  if (!b) return;
+  klView = b.dataset.kl;
+  klArch = null;
+  renderKlasse();
+};
+$("klBody").addEventListener("input", (e) => {
+  const f = e.target.dataset.kmf || e.target.dataset.esf;
+  if (!f || f === "sub") return;
+  const i = +e.target.dataset.i;
+  if (e.target.dataset.esf) {
+    const g = klCfg().talks.guide[i];
+    if (f === "h") g.h = e.target.value;
+    if (f === "qs") g.qs = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    return save();
+  }
+  const m = kmCur();
+  if (!m) return;
+  if (f === "t") m.agenda[i].t = e.target.value;
+  if (f === "dec") m.agenda[i].dec = e.target.value;
+  if (f === "next") m.next = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean);
+  if (f === "chair" || f === "writer") m[f] = e.target.value;
+  save();
+});
+$("klBody").addEventListener("change", (e) => {
+  if (e.target.dataset.kmf === "chair" || e.target.dataset.kmf === "writer") renderKlasse();
+});
+$("klBody").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.shiftKey) return;
+  const t = e.target;
+  if (t.dataset.kmf === "sub" && t.value.trim()) {
+    e.preventDefault();
+    const m = kmCur();
+    (m.agenda[+t.dataset.i].sub = m.agenda[+t.dataset.i].sub || []).push(t.value.trim());
+    save();
+    renderKlasse();
+    const nx = document.querySelector(`[data-kmf="sub"][data-i="${t.dataset.i}"]`);
+    nx && nx.focus();
+  }
+  if (t.id === "kmNewPt" || t.id === "kmInbox") {
+    e.preventDefault();
+    document.querySelector(`[data-km="${t.id === "kmNewPt" ? "add" : "inbox"}"]`).click();
+  }
+});
+$("klBody").addEventListener("click", async (e) => {
+  const ar = e.target.closest("[data-kmarch]");
+  if (ar) {
+    e.preventDefault();
+    klArch = ar.dataset.kmarch;
+    return renderKlasse();
+  }
+  const b = e.target.closest("[data-km],[data-es]");
+  if (!b) return;
+  const K = klCfg(),
+    T = K.talks,
+    S = cls().students;
+  const a = b.dataset.km,
+    es = b.dataset.es,
+    i = +b.dataset.i;
+  const m = klArch ? K.meetings.find((x) => x.id === klArch) : kmCur();
+  if (a === "new") {
+    checkpoint();
+    kmNew();
+  } else if (a === "board") return kmBoard();
+  else if (a === "print") return kmPrint(m);
+  else if (a === "closeArch") klArch = null;
+  else if (a === "add") {
+    const v = $("kmNewPt").value.trim();
+    if (!v) return;
+    checkpoint();
+    m.agenda.splice(Math.max(0, m.agenda.length - 1), 0, { id: uid(), t: v, dec: "", done: false, sub: [] });
+  } else if (a === "done") {
+    if (!m || m.closed) return;
+    m.agenda[i].done = !m.agenda[i].done;
+  } else if (a === "up" && i > 0) [m.agenda[i - 1], m.agenda[i]] = [m.agenda[i], m.agenda[i - 1]];
+  else if (a === "down" && i < m.agenda.length - 1) [m.agenda[i + 1], m.agenda[i]] = [m.agenda[i], m.agenda[i + 1]];
+  else if (a === "del") {
+    checkpoint();
+    m.agenda.splice(i, 1);
+    m.cur = Math.min(m.cur, m.agenda.length - 1);
+  } else if (a === "subdel") m.agenda[i].sub.splice(+b.dataset.k, 1);
+  else if (a === "draw") {
+    const k = b.dataset.k,
+      other = m[k === "chair" ? "writer" : "chair"];
+    // fair: dem, der har haft rollen færrest gange
+    const cnt = {};
+    K.meetings.forEach((x) => x[k] && (cnt[x[k]] = (cnt[x[k]] || 0) + 1));
+    const pool = S.filter((n) => n !== other && !(typeof absentToday === "function" && absentToday().includes(n)));
+    if (!pool.length) return;
+    const min = Math.min(...pool.map((n) => cnt[n] || 0));
+    const c = pool.filter((n) => (cnt[n] || 0) === min);
+    m[k] = c[Math.floor(Math.random() * c.length)];
+  } else if (a === "inbox") {
+    const v = $("kmInbox").value.trim();
+    if (!v) return;
+    K.inbox.push({ t: v, date: today() });
+  } else if (a === "indel") K.inbox.splice(i, 1);
+  else if (a === "inmove") {
+    const p = m.agenda.find((x) => x.t === KM_STD[2]) || m.agenda[Math.max(0, m.agenda.length - 1)];
+    p.sub = (p.sub || []).concat(K.inbox.map((x) => x.t));
+    K.inbox = [];
+  } else if (a === "finish") {
+    if (!(await confirmBox("Afslut klassemødet? Det, der ikke blev nået, og \"Til næste gang\" kommer med på næste møde.", "Afslut"))) return;
+    checkpoint();
+    m.closed = true;
+    toast("Klassemødet er afsluttet og gemt under Tidligere klassemøder.");
+  } else if (a === "delMeet") {
+    if (!(await confirmBox("Slet dette klassemøde?", "Slet"))) return;
+    checkpoint();
+    K.meetings = K.meetings.filter((x) => x !== m);
+  }
+  // elevsamtaler
+  else if (es === "tog") {
+    const n = b.dataset.n;
+    if (b.checked) T.done[n] = today();
+    else delete T.done[n];
+  } else if (es === "pick") {
+    const miss = S.filter((n) => !T.done[n] && !(typeof absentToday === "function" && absentToday().includes(n)));
+    if (!miss.length) return toast("Alle, der er her i dag, har haft samtale i denne runde.", "info");
+    const n = miss[Math.floor(Math.random() * miss.length)];
+    toast(`💬 Næste samtale: ${n}`, "info", 5000);
+    return;
+  } else if (es === "newround") {
+    if (!(await confirmBox("Start en ny samtalerunde? Fluebenene nulstilles (antallet af runder huskes).", "Ny runde"))) return;
+    checkpoint();
+    T.rounds.push({ from: T.from, to: today(), n: Object.keys(T.done).length });
+    T.done = {};
+    T.from = today();
+  } else if (es === "print") return esPrint();
+  else if (es === "reset") {
+    if (!(await confirmBox("Gå tilbage til standardspørgsmålene?", "Standard"))) return;
+    T.guide = ES_GUIDE.map(([h, qs]) => ({ h, qs: qs.slice() }));
+  } else if (es === "addg") T.guide.push({ h: "Nyt emne", qs: [] });
+  else return;
+  save();
+  renderKlasse();
+});
+
+</script>
+    <script>
+"use strict";
 /* ---------- 🧹 Ugens dukse ----------
    Dukse går på omgang hver uge (rækkefølge) – eller følger en uploadet dukseplan.
    En plan kan være pr. uge (fx "Uge 33: Ole, Lise, …", hold 1–6 på skift, én kolonne pr. opgave)
@@ -18106,6 +18803,7 @@ const TAB_INFO = {
   pladser: { i: "🪑", n: "Pladser", d: "Pladsplaner uge for uge" },
   grupper: { i: "👥", n: "Grupper", d: "Faste grupper og makkere" },
   forloeb: { i: "🗺️", n: "Forløb", d: "Årsplaner og forløbsplaner" },
+  laerer: { i: "🧭", n: "Klasselærer", d: "Klassemøde og elevsamtaler" },
 };
 const tabsOff = () => (DB.tabsOff = Array.isArray(DB.tabsOff) ? DB.tabsOff : []);
 function applyTabs() {
