@@ -1,0 +1,20 @@
+{
+  "name": "Klassehjælper",
+  "short_name": "Klassehjælper",
+  "description": "Pladsplan, grupper, timer, forløb og klassemøder – samlet ét sted til undervisningen. Virker uden internet, og dine data bliver på computeren.",
+  "lang": "da",
+  "start_url": "./klassehjaelper.html?app=1",
+  "scope": "./",
+  "id": "./klassehjaelper.html",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#f6f5f2",
+  "theme_color": "#c9401f",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

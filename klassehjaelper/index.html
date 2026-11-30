@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Klassehjælper – hent til din computer</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎒</text></svg>">
+<link rel="icon" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c9401f">
 <style>
   :root {
     --ink: #1f2430; --muted: #5b6272; --bg: #f6f5f2; --card: #fff; --line: #e6e3dc;
@@ -26,6 +29,10 @@
   .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
   .ver { color: var(--muted); font-size: 14px; }
   .try { color: var(--blue); font-weight: 600; }
+  .app-box { margin-top: 14px; }
+  .dl.app { background: var(--indigo); box-shadow: 0 6px 16px rgba(67,56,202,.28); border: 0; cursor: pointer; font-family: inherit; }
+  .dl.app:hover { background: #3730a3; }
+  .small-note { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
   h2 { font-size: 21px; margin: 34px 0 12px; }
   .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 14px; counter-reset: s; }
   .step { background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 14px; padding: 16px 18px; }
@@ -62,6 +69,15 @@
     <p style="margin:8px 0 0;font-size:15px">Vil du bare kigge først? <a class="try" href="klassehjaelper.html">Prøv den her i browseren →</a></p>
   </section>
 
+  <section class="hero app-box">
+    <div class="row">
+      <button class="dl app" id="btnApp" type="button">📲 Installér som app</button>
+      <span class="ver">Edge eller Chrome · Windows, Mac og Chromebook</span>
+    </div>
+    <p style="margin:14px 0 0">Eller installér Klassehjælper som en <b>app</b>: den får sit eget ikon i startmenuen og på skrivebordet, åbner i sit eget vindue, virker uden internet og <b>opdaterer sig selv</b>. Dine data bliver stadig kun på din computer.</p>
+    <p class="small-note" id="appNote">Kommer der ikke en knap frem? Åbn <a href="klassehjaelper.html">Klassehjælper i browseren</a>, og klik på <b>⊕ Installér</b> i højre side af adresselinjen (eller <b>⋯ → Apps → Installér</b>).</p>
+  </section>
+
   <h2>Sådan kommer du i gang</h2>
   <div class="steps">
     <div class="step" style="--c:var(--coral);--soft:var(--coral-soft)"><b>Hent filen</b><p>Klik på den grønne knap. Filen lægger sig i <i>Overførsler</i>. Flyt den gerne til <i>Dokumenter</i>, så den ikke bliver slettet ved en fejl.</p></div>
@@ -88,6 +104,15 @@
   <footer>Klassehjælper · <a href="Skabelon_forloebsplan.docx" download>Hent skabelonen til forløbsplaner (Word)</a></footer>
 </main>
 <script>
+  // installér som app
+  let ip = null;
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ip = e; document.getElementById("appNote").style.display = "none"; });
+  window.addEventListener("appinstalled", () => { document.getElementById("btnApp").textContent = "✓ Installeret – find Klassehjælper i startmenuen"; });
+  document.getElementById("btnApp").onclick = async () => {
+    if (ip) { ip.prompt(); await ip.userChoice; ip = null; return; }
+    location.href = "klassehjaelper.html?installer=1";
+  };
   fetch("version.json", { cache: "no-store" })
     .then((r) => r.json())
     .then((v) => {

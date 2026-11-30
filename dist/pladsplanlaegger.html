@@ -1975,6 +1975,151 @@ button.strength.weak,
   z-index: 9999;
 }
 
+/* ================= MOBIL (telefon, op til 700 px) – samme kompakte topbjælke som Klassehjælper ================= */
+@media (max-width: 700px) {
+  .side {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "logo ctx foot"
+      "tabs tabs tabs";
+    align-items: center;
+    gap: 6px 8px;
+    padding: 6px 8px 4px;
+  }
+  .side .logo {
+    grid-area: logo;
+    margin: 0;
+    padding: 0;
+  }
+  .side .logo > div {
+    display: none;
+  }
+  .side .logo-mark {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+  .side .ctx {
+    grid-area: ctx;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    min-width: 0;
+  }
+  .side .ctx .ctx-row {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .side .ctx .ctx-row select {
+    min-width: 0;
+    width: 100%;
+    padding: 6px 8px;
+  }
+  .side-foot {
+    grid-area: foot;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .side-foot .pill-status,
+  .side-foot .ver-link {
+    display: none !important;
+  }
+  .foot-row {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .foot-row .b {
+    padding: 6px 8px;
+    min-height: 34px;
+  }
+  #btnUndo,
+  #mFile > summary {
+    font-size: 0;
+  }
+  #btnUndo::before {
+    content: "↶";
+    font-size: 17px;
+  }
+  #mFile > summary::before {
+    content: "📁";
+    font-size: 16px;
+  }
+  .menu-pop {
+    max-width: calc(100vw - 24px);
+  }
+  .menu-pop.up {
+    bottom: auto;
+    top: calc(100% + 6px);
+    right: 0;
+    left: auto;
+  }
+  #tabs {
+    grid-area: tabs;
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 4px;
+    margin: 0;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  #tabs::-webkit-scrollbar {
+    display: none;
+  }
+  #tabs button {
+    flex: none;
+    flex-direction: row;
+    gap: 5px;
+    padding: 6px 10px;
+    min-width: 0;
+    border-radius: 999px;
+  }
+  #tabs button .ico {
+    width: 22px;
+    height: 22px;
+    font-size: 15px;
+  }
+  #tabs .txt b {
+    font-size: 13px;
+  }
+  header.page {
+    padding: 10px 12px;
+    flex-wrap: wrap;
+  }
+  header.page .pico {
+    display: none;
+  }
+  main {
+    padding: 10px 8px 24px;
+  }
+  /* Se plan: planen fylder hele bredden og kan rulles sidelæns, hvis lokalet er bredt */
+  #v2d {
+    overflow-x: auto;
+  }
+  #v2d svg {
+    min-width: 720px;
+  }
+  .seat-card {
+    position: static;
+  }
+  #v3d {
+    height: 62vh;
+    min-height: 320px;
+  }
+  .tools3d .b {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+}
+
 </style>
   </head>
   <body>
