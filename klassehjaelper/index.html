@@ -62,7 +62,7 @@
 
   <section class="hero">
     <div class="row">
-      <a class="dl" href="klassehjaelper.html" download="Klassehjælper.html">⬇️ Hent Klassehjælper til din computer</a>
+      <a class="dl" id="btnHent" href="klassehjaelper.html" download="Klassehjælper.html">⬇️ Hent Klassehjælper til din computer</a>
       <span class="ver" id="ver"></span>
     </div>
     <p style="margin:16px 0 0">Klassehjælper er én fil, der virker på din egen computer – også uden internet. Der skal ikke installeres noget, og du skal ikke logge ind. Dine klasser og elever bliver på din computer.</p>
@@ -113,6 +113,12 @@
     if (ip) { ip.prompt(); await ip.userChoice; ip = null; return; }
     location.href = "klassehjaelper.html?installer=1";
   };
+  // tæller: hvor mange gange der er trykket "Hent" (kun et tal – ingen navne eller oplysninger om personen)
+  document.getElementById("btnHent").addEventListener("click", () => {
+    try {
+      fetch("https://abacus.jasoncameron.dev/hit/luketheduke94-klassehjaelper/hent", { keepalive: true, mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer" }).catch(() => {});
+    } catch (e) {}
+  });
   fetch("version.json", { cache: "no-store" })
     .then((r) => r.json())
     .then((v) => {

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Klassehjælper – antal hentninger</title>
+<link rel="icon" href="icons/favicon-32.png">
+<style>
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #f6efe9; color: #2a2238; display: grid; place-items: center; min-height: 100vh; }
+  main { background: #fff; border-radius: 22px; padding: 36px 44px; box-shadow: 0 10px 40px rgba(60, 30, 20, .12); text-align: center; max-width: 440px; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .n { font-size: 72px; font-weight: 800; color: #c9401f; line-height: 1.1; margin: 14px 0 4px; }
+  p { color: #6b6178; font-size: 15px; line-height: 1.5; }
+  a { color: #c9401f; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⬇️ Klassehjælper er hentet</h1>
+  <div class="n" id="n">…</div>
+  <p id="t">gange fra startsiden</p>
+  <p style="font-size:13px">Tallet tæller hvert tryk på "Hent Klassehjælper til din computer" siden 2. december 2026. Der gemmes ingen navne eller andre oplysninger om, hvem der har trykket. Installationer som app tælles ikke med.</p>
+  <p style="font-size:13px"><a href="./">Til startsiden</a></p>
+</main>
+<script>
+  fetch("https://abacus.jasoncameron.dev/get/luketheduke94-klassehjaelper/hent", { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" })
+    .then((r) => (r.status === 404 ? { value: 0 } : r.json()))
+    .then((d) => { document.getElementById("n").textContent = (d.value || 0).toLocaleString("da-DK"); })
+    .catch(() => {
+      document.getElementById("n").textContent = "?";
+      document.getElementById("t").textContent = "Tallet kunne ikke hentes lige nu – prøv igen senere.";
+    });
+</script>
+</body>
+</html>
