@@ -2107,3 +2107,9 @@ button.strength.weak,
     font-size: 12px;
   }
 }
+/* "Ingen endnu." i en liste: ingen stor usynlig margen, der dækker valgfelterne ovenover */
+span.empty {
+  display: inline-block;
+  padding: 4px 2px;
+  text-align: left;
+}
