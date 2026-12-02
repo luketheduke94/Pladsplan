@@ -7,9 +7,10 @@ Dette dokument beskriver, hvordan Klassehjælper gemmer data, og hvordan delene 
 | Sted | Hvad | Hvornår |
 |---|---|---|
 | IndexedDB `klassehjaelper_data`, store `d`, nøgle `<storeKey>` | `{ v, app, at, kh, pp }` – `kh` = Klassehjælpers data som JSON-tekst, `pp` = Pladsplanlæggerens data som JSON-tekst | Standard fra version 2.26 (`js/idblager.js`) |
+| IndexedDB, nøgle `<storeKey>_opgradering` | Kopi af dataene fra før en migrering til en nyere `schemaVersion` (`{ at, kh, pp }`) – slettes efter 30 dage | `idbBoot` |
 | IndexedDB, nøgle `<storeKey>_foer` | Kopi af data fra før seneste indlæsning af en sikkerhedskopi (`{ at, kh, pp }`) – slettes efter 14 dage | `js/validering.js` |
 | localStorage `<storeKey>_idb` = `"1"` | Mærke: data ligger i IndexedDB | Sættes ved flytningen |
-| localStorage `<storeKey>_nød` | Nødkopi, der skrives, når siden lukkes med ændringer, som databasen ikke har nået at gemme. Bruges ved næste start, hvis den er nyere, og slettes derefter | `idbFlush` |
+| localStorage `<storeKey>_nød` (+ `_nød_at`) | Nødkopi, der skrives, når siden lukkes med ændringer, som databasen ikke har nået at gemme. Store billeder (skema, dukseplan) udelades og hentes fra databasen igen. Bruges ved næste start, hvis den er nyere; slettes kun efter en vellykket lagring af mindst lige så nye data | `idbFlush` |
 | localStorage `<storeKey>` | Klassehjælpers data (kun hvis IndexedDB ikke virker, eller før flytningen) | Tilbagefald |
 | localStorage `pladsplan_web` | Pladsplanlæggerens data – gemt af Klassehjælper, når IndexedDB ikke virker (og i den selvstændige Pladsplanlægger) | Tilbagefald |
 | En fil, brugeren vælger (File System Access) | `{ klassehjaelper: 2, app, kh, pp }` – samme som en sikkerhedskopi. databasen `klassehjaelper_fil` husker, hvilken fil der er valgt | "Gem på computeren" (`js/lager.js`). Så ligger intet i browserens lager |
@@ -22,7 +23,13 @@ Dette dokument beskriver, hvordan Klassehjælper gemmer data, og hvordan delene 
 2. Ellers, er mærket sat → data hentes fra IndexedDB (nødkopien bruges, hvis den er nyere). Indtil da er `window.__khIdbWait` sand, og `save()` gemmer intet.
 3. Ellers → data læses fra localStorage og flyttes til IndexedDB (kontrolleres ved at læse tilbage, før localStorage ryddes).
 
-**Gem**: `save()` → fil (`fileSaveSoon`) eller IndexedDB (`idbSaveSoon`, 300 ms) eller localStorage.
+**Gem**: `save()` → fil (`fileSaveSoon`) eller IndexedDB (`idbSaveSoon`, 300 ms) eller localStorage. Der gemmes kun, når dataene faktisk er ændret.
+- **Flere vinduer:** kun det vindue, der har Web Lock'en `klassehjaelper-<storeKey>`, gemmer. Et ekstra vindue er skrivebeskyttet (`IDBS.readonly`) med en fast besked. Som ekstra sikring har posten et revisionsnummer (`rev`), der tjekkes i samme transaktion – er det ændret af andre, gemmes intet (`IDBS.conflict`), og der vises en fast besked.
+- **Fejl:** mislykket lagring giver en fast linje (`storeBanner`) og nye forsøg efter 5 s, 30 s og 2 min. Kan dataene ikke læses ved start, gemmes intet, og der vises en fast linje.
+
+## 1a. Datastrukturens version (`schemaVersion`)
+`DB.schemaVersion` (nu **2**) er uafhængig af appens versionsnummer. `migrateDB()` (core.js) kører de manglende trin i `MIGRATIONS` for alle kilder – browserens database, localStorage, en fil og en sikkerhedskopi – før data valideres og bruges. Hver migrering skal kunne køres igen uden skade. Data med en højere `schemaVersion` end appen åbnes aldrig (sikkerhedskopi/fil afvises; lokale data vises ikke og overskrives ikke). Sikkerhedskopier og datafiler skriver `schemaVersion` i kuverten.
+- **1 → 2:** grupperoller tælles pr. dag i `groups.roleDays` (før: samlet i `groups.roleLog`, som lægges under migreringsdagen).
 
 ## 2. Sikkerhedskopi (`backupText` / `backupParse`)
 
@@ -31,7 +38,9 @@ Dette dokument beskriver, hvordan Klassehjælper gemmer data, og hvordan delene 
 ```
 Ældre kopier: `{ "klassehjaelper": 1, "classes": [...] , … }` (uden Pladser) kan stadig læses.
 
-Før indlæsning valideres hele indholdet (`validateKH`, `validatePP` i `js/validering.js`): typer, påkrævede felter og største mængder (60 klasser, 80 elever pr. klasse, 4000 dage, 400 forløb, 1500 punkter pr. forløb). En ugyldig fil afvises med en forklaring, og intet ændres. Ved en gyldig fil gemmes en kopi af de nuværende data først (`keepBefore`), så indlæsningen kan fortrydes.
+Al JSON fra filer og lager læses med `safeParse`, der fjerner nøglerne `__proto__`, `constructor` og `prototype`. Elevnavne, der svarer til JavaScripts indbyggede egenskaber (`isReservedName`), kan ikke bruges.
+
+Før indlæsning køres `migrateDB`, og derefter valideres hele indholdet felt for felt efter en beskrivelse (`VDB`, `VCLASS`, `VCOURSE`, `VDAY` … i `js/validering.js`): typer, største antal og tekstlængder. Ukendte felter tillades (ældre og nyere kopier), men kendte felter skal have den rigtige type. En ugyldig fil afvises med en forklaring, og intet ændres. Ved en gyldig fil gemmes en kopi af de nuværende data (`keepBefore`), og dataene **prøvevises** (`trialUse`) i I timen, Grupper, Forløb og Elever for alle klasser, mens intet gemmes. Fejler noget, kommer de gamle data tilbage. Delte grupper fra en kollega valideres med `validateShare`.
 
 ## 3. Klassehjælpers data (`DB`)
 
@@ -56,7 +65,7 @@ Modul = { t: "timer"|"prog"|"speak"|"noise"|"bb"|"word"|"duk"|…, w: 3–12, h?
 | `id`, `name` | | alle |
 | `students` | `["Ada", "Bo", …]` – kun fornavne (evt. med forbogstav) | alle |
 | `days` | `{ "YYYY-MM-DD": Dag }` | I timen, fravær, overblik |
-| `groups` | `{ mode, val, roles, sets: [[navne]], round, hist, saved: [{name, sets, names, round}], showRoles, fromCourse }` | Grupper |
+| `groups` | `{ mode, val, roles, sets: [[navne]], round, hist, saved: [{name, sets, names, round}], showRoles, fromCourse, roleDays: { dato: { navn: { rolle: antal } } }, roleSeen }` | Grupper, Overblik pr. elev |
 | `pairs` | `{ hist, cur: [[navne]], round, skipAbsent }` | Makkere |
 | `avoid`, `together` | `[[a, b]]` – elever, der ikke må / skal være sammen i grupper | Grupper |
 | `courses` | `[Forløb]` | Forløb, Dagens program, vikarseddel |
@@ -75,7 +84,8 @@ Modul = { t: "timer"|"prog"|"speak"|"noise"|"bb"|"word"|"duk"|…, w: 3–12, h?
 
 ### Oprydning (`privacyCleanup` i `js/privatliv.js`)
 - Fravær og vikarbeskeder: slettes efter 14 dage.
-- `spoke`, dagens program, dukse-vikarer: slettes efter 60 dage (hele dagen fjernes).
+- `spoke`, dagens program, dukse-vikarer og grupperoller (`roleDays`): slettes efter 60 dage.
+- `groups.hist` og `pairs.hist` (hvem har været sammen): slettes ved "Afslut skoleåret".
 - "Afslut skoleåret": al historik for en klasse.
 - "Slet alle mine data": localStorage-nøglerne ovenfor + IndexedDB-databasen.
 
@@ -99,7 +109,7 @@ index.html  ── scripts i denne rækkefølge (vigtig):
   … → timen.js → moduler.js → dukse.js → grupper.js → forloeb.js → … → quiz.js → tavlevindue.js → opstart.js → start.js
 ```
 
-- **Pladser** kører i en lukket `<iframe srcdoc sandbox="allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox">` (uden `allow-same-origin`, `js/pladser.js`) med den indbyggede Pladsplanlægger (`vendor/pladsplan.html`, gzip+base64 i filen). Iframen har en ukendt oprindelse ("null"): den kan ikke nå Klassehjælpers vindue, data eller browserens lager, og Klassehjælper kan ikke række ind i den. Iframen arver Klassehjælpers CSP.
+- **Pladser** kører i en lukket `<iframe srcdoc sandbox="allow-scripts allow-downloads allow-modals">` (kun scripts, download af billede/filer og udskrift – ingen nye vinduer) (uden `allow-same-origin`, `js/pladser.js`) med den indbyggede Pladsplanlægger (`vendor/pladsplan.html`, gzip+base64 i filen). Iframen har en ukendt oprindelse ("null"): den kan ikke nå Klassehjælpers vindue, data eller browserens lager, og Klassehjælper kan ikke række ind i den. Iframen arver Klassehjælpers CSP.
   - **Start:** startdata ligger som `<script type="application/json" id="khBoot">` i iframen: `{ db, noLocal: true, tok, prefs, dark }`. `tok` er en tilfældig nøgle pr. start.
   - **Kald fra Klassehjælper** (`ppRpc` → `PPX`): `postMessage({ ch: "kh-pp", tok, id, m, a })`. Planlæggeren svarer kun på beskeder fra vinduet ovenover med den rigtige nøgle og kun for metoderne i `PP_ALLOW` (`setAbsent, setDark, setGroups, current, ensure, select, students, planSvg, seats, dump, setSchoolHolidays, rules, setStudents, rename, generate`). Svar: `{ id, r }` eller `{ id, err }`.
   - **Hændelser fra planlæggeren** (`khPost`): `ready` og `change` (`{ dump, cur }` – Klassehjælper gemmer `dump` som `ppCache` og retter elevliste og navn), `editGroups`, `exportRules`, `pref` (kun `pp_q3d`, `pp_anim`, `pp_big3d`). Klassehjælper tager kun imod fra sin egen iframe (`e.source`) med den rigtige nøgle og tjekker indholdet (elevlister er tekst, regler er navnepar, størrelser er begrænsede).
@@ -112,4 +122,7 @@ index.html  ── scripts i denne rækkefølge (vigtig):
 
 ## 6. Tests (Playwright, `/ktest`)
 
-Centrale tests: `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
+`run_all.sh` kører alle tests og stopper med fejl, hvis én fejler. `publish.sh` kører den før hver udgivelse. Faste testfiler fra version 2.6–2.24 og det gamle format ligger i `ktest/fixtures/` (fiktive navne).
+
+
+Centrale tests: `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.

@@ -29,7 +29,8 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const MAX_FILE_MB = 25;
 function fileTooBig(f) {
   if (f && f.size > MAX_FILE_MB * 1024 * 1024) {
-    alert(`Filen “${f.name}” er for stor (${Math.round(f.size / 1048576)} MB). Programmet læser kun filer op til ${MAX_FILE_MB} MB.`);
+    // (planlæggerens egen besked i stedet for alert – så den lukkede iframe kun behøver udskrift)
+    toast(`Filen “${f.name}” er for stor (${Math.round(f.size / 1048576)} MB). Programmet læser kun filer op til ${MAX_FILE_MB} MB.`, "bad");
     return true;
   }
   return false;
@@ -47,6 +48,11 @@ document.addEventListener(
 );
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
+// JSON fra filer og Klassehjælper: nøgler, der kan ændre JavaScripts egne objekter, fjernes,
+// og elevnavne som "__proto__" eller "toString" (der bruges som nøgler i tællinger) sorteres fra
+const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const safeParse = (txt) => JSON.parse(txt, (k, v) => (BAD_KEYS.has(k) ? undefined : v));
+const isReservedName = (n) => typeof n !== "string" || n in Object.prototype || BAD_KEYS.has(n);
 
 // ================= data =================
 function presetLayout() {
@@ -116,6 +122,7 @@ function normalizeClass(c) {
   const hadRooms = Array.isArray(c.rooms) && c.rooms.length > 0;
   c = Object.assign(emptyClass(c.className), c);
   c.rules = Object.assign(emptyClass().rules, c.rules || {});
+  c.students = (Array.isArray(c.students) ? c.students : []).filter((n) => !isReservedName(n));
   if (!hadRooms) {
     c.rooms = [{ name: "Klasselokale", layout: c.layout, plan: c.plan }];
     c.room = 0;
@@ -145,7 +152,7 @@ const EMBED = document.documentElement.classList.contains("embed");
 const PP_BOOT = (() => {
   try {
     const el = document.getElementById("khBoot");
-    if (el) return JSON.parse(el.textContent);
+    if (el) return safeParse(el.textContent);
   } catch (e) {}
   try {
     return (window.parent !== window && window.parent.__ppBoot) || null;
@@ -177,7 +184,7 @@ function loadDB() {
   try {
     const t = PP_BOOT ? PP_BOOT.db : LS.getItem(STORE_KEY);
     if (!t) return null;
-    const d = JSON.parse(t);
+    const d = safeParse(t);
     if (d.classes) {
       d.classes = d.classes.map(normalizeClass);
       return d;
@@ -573,7 +580,7 @@ function cleanNames() {
   return $("students")
     .value.split(/\r?\n/)
     .map((s) => s.replace(/\t.*/, "").trim())
-    .filter(Boolean);
+    .filter((s) => s && !isReservedName(s));
 }
 function renderStudents() {
   $("students").value = C.students.join("\n");
@@ -5755,7 +5762,7 @@ $("fileOpen").onchange = (e) => {
   const r = new FileReader();
   r.onload = () => {
     try {
-      const d = JSON.parse(r.result);
+      const d = safeParse(r.result);
       let list;
       if (d.classes) list = d.classes;
       else if (d.students && d.layout) list = [d];
@@ -5904,7 +5911,7 @@ function shUI() {
   } else $("shBar").innerHTML = "";
 }
 function parseDB(txt) {
-  const d = JSON.parse(txt);
+  const d = safeParse(txt);
   const list = d.classes ? d.classes : d.students && d.layout ? [d] : null;
   if (!list || !list.length) throw new Error("format");
   return list.map(normalizeClass);
@@ -6314,6 +6321,7 @@ window.PP = {
   },
   setStudents(id, list) {
     const c = ppFind(id);
+    list = (Array.isArray(list) ? list : []).filter((n) => !isReservedName(n));
     if (!c || c.students.join("\n") === list.join("\n")) return;
     c.students = list.slice();
     persistLocal();
