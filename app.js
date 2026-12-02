@@ -2457,11 +2457,20 @@ function renderWeeksInfo() {
   $("wEndW").value = W.endW;
   $("wEndY").value = W.endY;
   $("wHol").value = W.hol;
+  $("wChange").value = W.change || "";
   holSchoolUi();
   const wl = weekList();
-  $("weekSummary").textContent = wl.length
+  let sum = wl.length
     ? `${wl.length} skoleuger: ${wl.map((x) => x.w).join(", ")}`
     : "Ingen uger i perioden.";
+  const ch = changeWeeks();
+  if (ch.size && wl.length) {
+    const segs = weekSegments(wl);
+    sum += `. Nye pladser i uge ${segs.map((g) => g.w).join(", ")} – de sidder sammen i ${segs.map((g) => g.n).join(", ")} uger.`;
+    const miss = [...ch].filter((w) => !wl.some((x) => x.w === w));
+    if (miss.length) sum += ` Uge ${miss.join(", ")} er ikke en skoleuge i perioden og bliver sprunget over.`;
+  }
+  $("weekSummary").textContent = sum;
   $("fromWeek").innerHTML = wl
     .map((x) => `<option value="${wkKey(x.y, x.w)}">${weekLabel(x.y, x.w)}</option>`)
     .join("");
@@ -2471,7 +2480,26 @@ function renderWeeksInfo() {
   if (pick) $("fromWeek").value = wkKey(pick.y, pick.w);
   $("btnGenFrom").disabled = !(C.plan && C.plan.weeks && C.plan.weeks.length);
 }
-["wStartW", "wStartY", "wEndW", "wEndY", "wHol"].forEach((id) =>
+// uger, hvor eleverne får nye pladser (tom = hver uge)
+function changeWeeks() {
+  return new Set(
+    String(C.weeks.change || "")
+      .split(/[ ,;]+/)
+      .map((x) => parseInt(x))
+      .filter((x) => x > 0 && x < 54),
+  );
+}
+// del ugerne op i perioder: hver periode starter i en skifte-uge (eller i første uge)
+function weekSegments(wl) {
+  const ch = changeWeeks(),
+    out = [];
+  wl.forEach((x, k) => {
+    if (!k || !ch.size || ch.has(x.w)) out.push({ w: x.w, n: 1 });
+    else out[out.length - 1].n++;
+  });
+  return out;
+}
+["wStartW", "wStartY", "wEndW", "wEndY", "wHol", "wChange"].forEach((id) =>
   $(id).addEventListener("change", () => {
     checkpoint();
     const W = C.weeks;
@@ -2480,6 +2508,7 @@ function renderWeeksInfo() {
     W.endW = +$("wEndW").value;
     W.endY = +$("wEndY").value;
     W.hol = $("wHol").value;
+    W.change = $("wChange").value;
     persist();
     renderWeeksInfo();
   }),
@@ -2846,6 +2875,13 @@ async function generate(fromKey) {
     $("genStatus").textContent = `Laver ${weekLabel(wl[k].y, wl[k].w)} …`;
     $("prog").style.width = (100 * k) / wl.length + "%";
     await new Promise((r) => setTimeout(r, 0));
+    // kun nye pladser i de valgte uger – ellers sidder de som ugen før
+    const ch = changeWeeks();
+    if (k && ch.size && !ch.has(wl[k].w)) {
+      const prev = plan[plan.length - 1];
+      plan.push({ y: wl[k].y, w: wl[k].w, seats: clone(prev.seats), layout: clone(prev.layout), same: prev.same || prev.w });
+      continue;
+    }
     const best = solveWeek(M, ctxFrom(plan));
     plan.push({ y: wl[k].y, w: wl[k].w, seats: arrToSeats(M, best.p), layout: clone(C.layout) });
     if (best.hard > 0) problems.push(wl[k].w);
@@ -2883,7 +2919,7 @@ function fillWeekSel() {
   const sel = $("weekSel"),
     P = planWeeks(),
     prev = sel.value;
-  sel.innerHTML = P.map((p, i) => `<option value="${i}">${weekLabel(p.y, p.w)}</option>`).join("");
+  sel.innerHTML = P.map((p, i) => `<option value="${i}">${weekLabel(p.y, p.w)}${p.same ? ` · som uge ${p.same}` : ""}</option>`).join("");
   if (prev !== "" && +prev < P.length) sel.value = prev;
   else {
     const today = new Date();
@@ -2937,7 +2973,7 @@ function weekViolations(i) {
   const P = planWeeks(),
     wk = P[i],
     M = weekModel(wk);
-  return evaluate(M, planToArr(M, wk), ctxFrom(P.slice(0, i)), true).msgs;
+  return evaluate(M, planToArr(M, wk), ctxFrom(P.slice(0, segStart(P, i))), true).msgs;
 }
 // ---------- regeltjek: kan reglerne overholdes samtidig? ----------
 // Finder modsigelser, før planen laves. Kun "skal"-regler kan gøre en plan umulig.
@@ -3008,7 +3044,7 @@ function weekWeak(i) {
   const P = planWeeks(),
     wk = P[i],
     M = weekModel(wk);
-  return evaluate(M, planToArr(M, wk), ctxFrom(P.slice(0, i)), true).weakMsgs;
+  return evaluate(M, planToArr(M, wk), ctxFrom(P.slice(0, segStart(P, i))), true).weakMsgs;
 }
 // Hvilke elever nævnes i beskederne om brudte regler? (længste navne først, så "Anna" ikke tager "Anna B")
 function badNamesFrom(msgs) {
@@ -3324,15 +3360,28 @@ function toggleLock(seat) {
   persist();
   renderView();
 }
+// første uge i den periode, hvor eleverne sidder sådan (når der kun er nye pladser i bestemte uger)
+function segStart(P, i) {
+  while (i > 0 && P[i] && P[i].same) i--;
+  return i;
+}
 function swapSeats(a, b) {
-  const wk = curWeekObj();
+  const P = planWeeks(),
+    i = curIdx(),
+    wk = P[i];
   const x = wk.seats[a + 1],
     y = wk.seats[b + 1];
   checkpoint();
-  if (y === undefined) delete wk.seats[a + 1];
-  else wk.seats[a + 1] = y;
-  if (x === undefined) delete wk.seats[b + 1];
-  else wk.seats[b + 1] = x;
+  // et bytte gælder hele perioden, hvor de sidder sådan
+  let j = segStart(P, i);
+  const swap1 = (w) => {
+    if (y === undefined) delete w.seats[a + 1];
+    else w.seats[a + 1] = y;
+    if (x === undefined) delete w.seats[b + 1];
+    else w.seats[b + 1] = x;
+  };
+  swap1(P[j]);
+  for (j++; j < P.length && P[j].same; j++) swap1(P[j]);
   persist();
 }
 // Kan to pladser byttes? Låste elever må ikke flytte. Ellers: bliver der flere regelbrud?
@@ -3342,7 +3391,7 @@ function swapVerdicts(from) {
     wk = P[i],
     M = weekModel(wk),
     p = planToArr(M, wk),
-    ctx = ctxFrom(P.slice(0, i));
+    ctx = ctxFrom(P.slice(0, segStart(P, i)));
   const base = evaluate(M, p, ctx).hard;
   const nameAt = (s) => wk.seats[s + 1];
   const out = {};
