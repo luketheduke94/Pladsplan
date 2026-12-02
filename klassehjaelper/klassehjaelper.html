@@ -6342,6 +6342,19 @@ body.dm-resizing .dash.free > .dmod {
 .dash.free > .empty-s {
   position: static;
 }
+.bb-jul {
+  margin: 0 0 8px;
+  font-weight: 800;
+  color: #b91c1c;
+}
+.bb-meta {
+  margin: 4px 0 6px;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+html[data-theme="dark"] .bb-jul {
+  color: #fca5a5;
+}
 
 </style>
     <style>
@@ -7232,8 +7245,18 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.23.1";
+const KH_VERSION = "2.24.0";
 const KH_NEWS = [
+  [
+    "2.24.0",
+    "december 2026",
+    ["🎄 Brain break er en bevægelsesjulekalender i december: der kommer en ny låge hver dag, og man kan kun få dagens og de tidligere låger. Dagens låge vises først. Nye låger tilføjes med ➕ Egen → \"Julekalender, låge\"."],
+  ],
+  [
+    "2.24.0",
+    "december 2026",
+    ["💃 Brain break i december: ud over julekalenderens låger kan man nu få julesange som Just Dance (fx All I Want for Christmas, Jingle Bells og Feliz Navidad). Vælg 🎄 Alle, 🤸 Julekalender eller 💃 Julesange øverst i modulet."],
+  ],
   [
     "2.23.1",
     "december 2026",
@@ -17275,13 +17298,108 @@ const JUST_DANCE = [
   ],
   links: [["▶ Find den på YouTube", YTS("Just Dance " + s.split(" – ")[0])]],
 }));
+// 🎄 Bevægelsesjulekalender: i december kan man kun få dagens og de tidligere låger
+const JULE_BB = [
+  {
+    d: 1,
+    n: "The Grinch",
+    kat: "Tillid og samarbejde · Puls og styrke",
+    min: 10,
+    sted: "Klasselokalet, gangen eller hallen",
+    rek: "Ingen",
+    how: [
+      "Grupper á 4: én er julen, én er Grinchen og to er hvemmere, der passer på julen",
+      "Julen og de to hvemmere holder i hånd i en lille rundkreds",
+      "Grinchen står uden for kredsen og prøver at røre julen – hvemmerne drejer rundt for at beskytte den",
+      "Når Grinchen rører julen, bytter I roller",
+    ],
+    vary: "Større grupper med flere hvemmere",
+  },
+  {
+    d: 2,
+    n: "Frosne hænder",
+    kat: "Koncentration og opmærksomhed",
+    min: 10,
+    sted: "Klasselokalet",
+    rek: "Papirkugler",
+    how: [
+      "To elever står over for hinanden ved hver sin ende af et bord med hænderne fladt på bordet",
+      "Hænderne er frosset fast og må ikke flyttes – en papirkugle lægges midt på bordet",
+      "Læreren tæller ned: \"3–2–1 FROST!\"",
+      "Få kuglen ud over makkerens bordkant ved at puste eller bruge hoved og overkrop – ikke skubbe til bordet",
+      "Når kuglen ryger ud, starter I selv en ny runde",
+    ],
+    vary: "Flere papirkugler · spil på hold · lav en turnering",
+  },
+  {
+    d: 3,
+    n: "Guirlande (sten-saks-papir)",
+    kat: "Tillid og samarbejde",
+    min: 8,
+    sted: "Klasselokalet, gangen eller hallen",
+    rek: "Ingen",
+    how: [
+      "Alle finder en makker og spiller sten-saks-papir",
+      "Vinderen tager taberen under armen – nu er I en guirlande",
+      "Guirlanden finder en anden guirlande og dyster igen; vinderne samler taberne op",
+      "Til sidst er der én lang guirlande, der har vundet",
+    ],
+    vary: "Roligere: hold fast med pege- og tommelfinger i stedet for armkrog · start forfra, når en guirlande er 5",
+  },
+];
+// 💃 julesange som Just Dance – kun i december
+const JULE_DANS = [
+  "All I Want for Christmas Is You – Mariah Carey",
+  "Jingle Bells",
+  "Last Christmas – Wham!",
+  "Rockin' Around the Christmas Tree",
+  "Jingle Bell Rock",
+  "Santa Claus Is Comin' to Town",
+  "Feliz Navidad",
+  "Run Rudolph Run",
+  "Let It Go – Frozen",
+  "Rudolph the Red-Nosed Reindeer",
+].map((s) => ({
+  n: "Just Dance: " + s,
+  k: "dans",
+  min: 4,
+  how: [
+    "Sæt videoen på tavlen, og dans med figuren på skærmen",
+    "Tip: lad eleverne stå i rækker, så alle kan se",
+  ],
+  links: [["▶ Find den på YouTube", YTS("Just Dance " + s.split(" – ")[0] + " christmas")]],
+}));
+// hvilken låge er vi nået til? (0 = ikke december)
+function juleDag() {
+  const t = new Date();
+  return t.getMonth() === 11 ? t.getDate() : 0;
+}
+function juleListe() {
+  const dag = juleDag();
+  return [...JULE_BB, ...dashCfg().bbOwn.filter((x) => x.jul).map((x) => ({ ...x, d: x.jul, k: "egen" }))]
+    .filter((x) => x.d <= dag)
+    .sort((a, b) => a.d - b.d);
+}
 const bbAll = () => [
   ...BRAIN_BREAKS,
   ...JUST_DANCE,
   ...dashCfg().bbOwn.map((x) => ({ ...x, k: "egen" })),
 ];
 let bbCur = null;
-function bbPick() {
+function bbPick(first) {
+  if (juleDag()) {
+    // i december: kun julekalenderens låger (dagens og de tidligere) og julesange
+    const kind = dashCfg().bbJul || "alle",
+      L = juleListe();
+    let pool;
+    if (kind === "dans") pool = JULE_DANS;
+    else if (first && L.some((x) => x.d === juleDag())) pool = L.filter((x) => x.d === juleDag());
+    else if (kind === "lege" || !L.length) pool = L;
+    else pool = Math.random() < 0.6 ? L : JULE_DANS;
+    if (pool.length > 1 && bbCur) pool = pool.filter((x) => x.n !== bbCur.n);
+    bbCur = pool[Math.floor(Math.random() * pool.length)] || null;
+    return;
+  }
   const kind = dashCfg().bbKind;
   let L = bbAll().filter((x) => kind === "alle" || x.k === kind);
   if (kind === "alle") {
@@ -17295,10 +17413,22 @@ function bbPick() {
 }
 function renderBB(el, big) {
   const D = dashCfg();
-  if (!bbCur) bbPick();
+  const jul = juleDag();
+  if (!bbCur || (jul && !juleListe().some((x) => x.n === bbCur.n) && !JULE_DANS.some((x) => x.n === bbCur.n))) bbPick(true);
   const b = bbCur;
   let h = big ? "" : modHead("bb");
-  if (!big)
+  if (jul) {
+    if (!big)
+      h += `<div class="seg mini" style="margin-bottom:10px">${[
+        ["alle", "🎄 Alle"],
+        ["lege", "🤸 Julekalender"],
+        ["dans", "💃 Julesange"],
+      ]
+        .map(([k, n]) => `<button data-bbjul="${k}" class="${(D.bbJul || "alle") === k ? "on" : ""}">${n}</button>`)
+        .join("")}</div>`;
+    h += `<p class="bb-jul">${b && b.k === "dans" ? "💃 Julesang – Just Dance" : `🎄 Bevægelsesjulekalender · ${b ? `låge ${b.d}${b.d === jul ? " – dagens låge" : ""}` : "ingen låger endnu"}`}</p>`;
+  }
+  else if (!big)
     h += `<div class="seg mini" style="margin-bottom:10px">${[
       ["alle", "Alle"],
       ["leg", "🤸 Lege"],
@@ -17310,14 +17440,18 @@ function renderBB(el, big) {
           `<button data-bbkind="${k}" class="${D.bbKind === k ? "on" : ""}">${n}</button>`,
       )
       .join("")}</div>`;
-  if (!b)
+  if (!b && jul)
+    h += `<p class="empty-s">Dagens låge er ikke lagt ind endnu. <a href="#" data-bb="own">Tilføj den</a>.</p>`;
+  else if (!b)
     h += `<p class="empty-s">Ingen brain breaks i denne gruppe endnu. <a href="#" data-bb="own">Tilføj din egen</a>.</p>`;
   else
     h += `<div class="bb ${big ? "big" : ""}"><div class="bb-top"><span class="bb-ico">${b.k === "dans" ? "💃" : b.k === "egen" ? "⭐" : "🤸"}</span><h4>${esc(b.n)}</h4><span class="chip">ca. ${b.min || 3} min.</span></div>
+      ${b.kat || b.sted || b.rek ? `<p class="bb-meta">${[b.kat && "🏷 " + b.kat, b.sted && "📍 " + b.sted, b.rek && "🎒 " + b.rek].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
       <ol>${(b.how || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
       ${b.vary ? `<p class="bb-vary"><b>Variationer:</b> ${esc(b.vary)}</p>` : ""}
       ${(b.links || []).length ? `<div class="row">${b.links.map(([n, u]) => `<a class="b soft sm" href="${safeUrl(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join("")}</div>` : ""}</div>`;
-  h += `<div class="row center" style="margin-top:12px"><button class="b fun ${big ? "big" : ""}" data-bb="new">🎲 Ny brain break</button>
+  h += `<div class="row center" style="margin-top:12px"><button class="b fun ${big ? "big" : ""}" data-bb="new">🎲 ${jul ? (b && b.k === "dans" ? "En anden julesang" : "En anden låge") : "Ny brain break"}</button>
+    ${jul && b && (b.k === "dans" || b.d !== jul) && juleListe().some((x) => x.d === jul) ? `<button class="b soft" data-bb="today">🎄 Dagens låge</button>` : ""}
     ${b ? `<button class="b soft" data-bb="timer" title="Sæt timeren til legen">⏳ ${b.min || 3} min.</button>` : ""}
     ${!big ? `<span class="sp"></span><button class="chip-btn" data-bb="own">➕ Egen</button>` : ""}</div>`;
   el.innerHTML = h;
@@ -17332,13 +17466,14 @@ function bbOwnModal() {
     `<label class="field"><span>Navn</span><input id="bbN" placeholder="fx Kongens efterfølger" style="width:100%"></label>
      <label class="field"><span>Sådan gør I (én linje pr. trin)</span><textarea id="bbH" rows="5" style="width:100%"></textarea></label>
      <div class="fields"><label class="field" style="flex:1"><span>Link (fx YouTube) – valgfrit</span><input id="bbL" type="url" placeholder="https://…" style="width:100%"></label>
-     <label class="field"><span>Minutter</span><input id="bbM" type="number" min="1" max="20" value="3" style="width:80px"></label></div>
+     <label class="field"><span>Minutter</span><input id="bbM" type="number" min="1" max="20" value="3" style="width:80px"></label>
+     <label class="field"><span>🎄 Julekalender, låge</span><input id="bbJ" type="number" min="1" max="24" placeholder="–" value="${juleDag() && juleDag() <= 24 ? juleDag() : ""}" style="width:80px" title="Skriv en dato i december, så legen hører til julekalenderen. Tomt = almindelig brain break."></label></div>
      ${
        dashCfg().bbOwn.length
          ? `<p class="small muted">Dine egne: ${dashCfg()
              .bbOwn.map(
                (x, i) =>
-                 `<span class="chip">${esc(x.n)} <a href="#" data-bbdel="${i}" title="Slet">✕</a></span>`,
+                 `<span class="chip">${x.jul ? `🎄${x.jul} ` : ""}${esc(x.n)} <a href="#" data-bbdel="${i}" title="Slet">✕</a></span>`,
              )
              .join(" ")}</p>`
          : ""
@@ -17353,8 +17488,10 @@ function bbOwnModal() {
           if (!n) return false;
           const u = $("bbL").value.trim();
           checkpoint();
+          const jul = Math.round(+$("bbJ").value) || 0;
           dashCfg().bbOwn.push({
             n,
+            ...(jul >= 1 && jul <= 31 ? { jul } : {}),
             min: +$("bbM").value || 3,
             how: $("bbH")
               .value.split("\n")
@@ -17365,6 +17502,7 @@ function bbOwnModal() {
           save();
           dashCfg().bbKind = "egen";
           bbCur = null;
+          if (jul && jul === juleDag()) bbCur = { ...dashCfg().bbOwn[dashCfg().bbOwn.length - 1], d: jul, k: "egen" };
           bbRedraw();
           toast("Din brain break er gemt");
         },
@@ -17384,6 +17522,13 @@ document.addEventListener("click", (e) => {
     bbRedraw();
     return;
   }
+  const kj = e.target.closest("[data-bbjul]");
+  if (kj) {
+    dashCfg().bbJul = kj.dataset.bbjul;
+    save();
+    bbCur = null;
+    return bbRedraw();
+  }
   const k = e.target.closest("[data-bbkind]");
   if (k) {
     dashCfg().bbKind = k.dataset.bbkind;
@@ -17396,6 +17541,10 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   if (b.dataset.bb === "new") {
     bbPick();
+    bbRedraw();
+  }
+  if (b.dataset.bb === "today") {
+    bbCur = juleListe().find((x) => x.d === juleDag()) || bbCur;
     bbRedraw();
   }
   if (b.dataset.bb === "timer" && bbCur) {
