@@ -1811,6 +1811,27 @@ details.menu:not([open]) > .menu-pop {
     display: none !important;
   }
 }
+/* hvis appen stadig har knapperne oven i siden (ældre installation), lægges siden under dem */
+@media (display-mode: window-controls-overlay) {
+  body {
+    padding-top: env(titlebar-area-height, 33px);
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(titlebar-area-height, 33px);
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    z-index: 100;
+    app-region: drag;
+    -webkit-app-region: drag;
+  }
+  .side {
+    top: env(titlebar-area-height, 33px);
+    height: calc(100dvh - env(titlebar-area-height, 33px));
+  }
+}
 
 </style>
     <style>
@@ -7211,8 +7232,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.22.0";
+const KH_VERSION = "2.22.1";
 const KH_NEWS = [
+  [
+    "2.22.1",
+    "december 2026",
+    [
+      "🪟 Appen har fået en almindelig, lys titellinje, så knapperne til at minimere og lukke ikke længere ligger oven i siden.",
+    ],
+  ],
   [
     "2.22.0",
     "december 2026",
