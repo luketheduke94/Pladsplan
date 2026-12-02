@@ -6390,6 +6390,114 @@ html[data-theme="dark"] .bb-jul {
   white-space: nowrap;
 }
 
+/* ---------- tavlevindue (skærm 2) ---------- */
+body.tv-body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+#board.tv {
+  position: fixed;
+  inset: 0;
+}
+#board.tv #bdClose {
+  display: none;
+}
+.tv-help {
+  position: absolute;
+  right: 18px;
+  top: 70px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  padding: 12px 16px;
+  font-size: 15px;
+  max-width: min(520px, 92vw);
+}
+.tv-help kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.tv-rest {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.tv-clock {
+  font-size: min(22vw, 30vh);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.tv-cls {
+  font-size: 4vh;
+  font-weight: 700;
+}
+.bd-plan svg {
+  width: 100%;
+  height: auto;
+  max-height: 72vh;
+}
+.tv-only {
+  display: none !important;
+}
+body.tv-open .tv-only {
+  display: flex !important;
+}
+.tv-bar {
+  justify-content: flex-end;
+  margin: 0 0 10px;
+}
+#btnTv.on {
+  background: var(--pal-timen, #c9401f);
+  color: #fff;
+}
+.tv-drop {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translate(-50%, -140%);
+  z-index: 90;
+  padding: 18px 34px;
+  border-radius: 18px;
+  border: 3px dashed #2563eb;
+  background: #eff6ff;
+  color: #1e40af;
+  font-weight: 800;
+  font-size: 18px;
+  box-shadow: 0 12px 40px rgba(30, 64, 175, 0.25);
+  transition: transform 0.2s ease, background 0.15s;
+  pointer-events: none;
+}
+.tv-drop.on {
+  transform: translate(-50%, 0);
+}
+.tv-drop.hot {
+  background: #2563eb;
+  color: #fff;
+}
+.dm-ghost.to-tv {
+  opacity: 0.35;
+  scale: 0.45;
+  transform-origin: top left;
+}
+.tv-drop {
+  z-index: 1000;
+}
+
 </style>
     <style>
 /* ============================================================
@@ -6908,6 +7016,7 @@ main a {
               <div class="pact">
                 <button class="b soft" id="btnDashEdit" hidden></button>
                 <button class="b soft" id="btnNewLesson" title="Klar til næste time: ny runde i Hvem tager ordet, fluebenene i Dagens program fjernes, og timeren nulstilles. Kan fortrydes.">🔄 Ny time</button>
+                <button class="b soft" id="btnTv" title="Åbn tavlen i et ekstra vindue, som du lægger på smartboardet. Så styrer du den herfra, mens du arbejder videre.">🖥️ Tavlevindue</button>
                 <button class="b show big" id="btnBoard">📺 Vis på tavlen</button>
               </div>
             </header>
@@ -6917,6 +7026,7 @@ main a {
 
           <!-- PLADSER -->
           <section id="s-pladser">
+            <div class="tv-only tv-bar"><button class="b show" data-tvadd="plads">📺 Vis denne uges pladsplan på tavlen</button></div>
             <div id="ppHost">
               <div id="ppLoading" class="center" style="padding: 80px 0">
                 <div class="spinner"></div>
@@ -7070,6 +7180,21 @@ window.KLASSE_CONFIG = {"storeKey": "klassehjaelper_demo", "startWithExample": t
 
 </script>
     <script>
+"use strict";
+/* Tavlevinduet (js/tavlevindue.js) viser tavlen i et ekstra vindue på smartboardet.
+   Klassehjælpers knapper virker via lyttere på "document". De noteres her, før noget andet
+   indlæses, så de samme lyttere kan sættes på tavlevinduet, når det åbnes. */
+window.__docListeners = [];
+(() => {
+  const orig = document.addEventListener.bind(document);
+  document.addEventListener = (t, fn, o) => {
+    window.__docListeners.push([t, fn, o]);
+    return orig(t, fn, o);
+  };
+})();
+
+</script>
+    <script>
 // Lyst eller mørkt tema. Sættes her, før siden tegnes, så der ikke blinker en forkert farve.
 // Valget gælder denne browser (Lyst / Mørkt / Følg computeren). Lyst er standard.
 (function () {
@@ -7110,7 +7235,10 @@ window.KLASSE_CONFIG = {"storeKey": "klassehjaelper_demo", "startWithExample": t
 "use strict";
 /* Klassehjælper – fælles kode: data, klasser, elever, navigation og små hjælpere. */
 
-const $ = (id) => document.getElementById(id);
+// elementer findes i hovedvinduet – og i tavlevinduet, når det er åbent (se tavlevindue.js)
+const $ = (id) => document.getElementById(id) || (window.__tvDoc ? window.__tvDoc.getElementById(id) : null);
+// querySelectorAll i begge vinduer
+const qa = (sel) => [...document.querySelectorAll(sel), ...(window.__tvDoc ? window.__tvDoc.querySelectorAll(sel) : [])];
 const esc = (s) =>
   String(s ?? "").replace(
     /[&<>"']/g,
@@ -7281,8 +7409,16 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.25.0";
+const KH_VERSION = "2.26.0";
 const KH_NEWS = [
+  [
+    "2.26.0",
+    "december 2026",
+    [
+      "🖥️ Tavlevindue: åbn tavlen i et ekstra vindue, som du lægger på smartboardet, og styr den herfra, mens du arbejder videre på din egen skærm. Tryk ⛶ på et modul, \"Send til tavlen\", \"Vis for klassen\" i Grupper eller \"Vis denne uges pladsplan på tavlen\" i Pladser – eller træk et modul hen på feltet \"📺 Til tavlen\", så kommer det op ved siden af det, der allerede er der (op til fire). Kan Edge se dine skærme, lægger vinduet sig selv på smartboardet.",
+      "💾 Dine data gemmes nu i browserens database (IndexedDB) i stedet for localStorage – der er plads til langt mere end de ca. 5 MB, fx mange billeder af skemaer og dukseplaner. Dine data flyttes automatisk første gang. Under 🔒 Privatliv kan du se, hvor meget de fylder.",
+    ],
+  ],
   [
     "2.25.0",
     "december 2026",
@@ -7627,13 +7763,21 @@ function freshDB() {
     since: today(),
   };
 }
+// Data ligger i browserens database (IndexedDB), når de er flyttet dertil (se idblager.js).
+// Så startes med tomme data, og de rigtige hentes et øjeblik efter – intet gemmes imens.
+const IDB_MARK = CFG.storeKey + "_idb";
 function loadDB() {
+  let marked = false;
   try {
-    DB = JSON.parse(localStorage.getItem(CFG.storeKey));
+    marked = localStorage.getItem(IDB_MARK) === "1";
+    DB = marked ? null : JSON.parse(localStorage.getItem(CFG.storeKey));
   } catch (e) {
     DB = null;
   }
-  if (!DB || !Array.isArray(DB.classes) || !DB.classes.length) {
+  if (marked) {
+    window.__khIdbWait = true;
+    DB = freshDB();
+  } else if (!DB || !Array.isArray(DB.classes) || !DB.classes.length) {
     DB = freshDB();
     window.__khFresh = true; // første gang i denne browser → startguiden
   }
@@ -7647,9 +7791,13 @@ loadDB();
 const cls = () => DB.classes[DB.cur];
 // FILE.mode = true: alt gemmes i en fil på computeren, og intet ligger i browseren
 const FILE = { mode: false, handle: null, timer: null, busy: false, again: false, open: false };
+// IDBS.on = true: alt gemmes i browserens database (IndexedDB) – plads til langt mere end localStorage
+const IDBS = { on: false, timer: 0, busy: false, again: false, err: false, at: 0 };
 function save() {
   if (window.__khWiped) return; // alt er slettet – intet gemmes igen før genindlæsning
+  if (window.__khIdbWait) return; // dataene er ved at blive hentet – intet må overskrives
   if (FILE.mode) return fileSaveSoon();
+  if (IDBS.on && typeof idbSaveSoon === "function") return idbSaveSoon();
   try {
     localStorage.setItem(CFG.storeKey, JSON.stringify(DB));
   } catch (e) {
@@ -8565,6 +8713,12 @@ function ppRestart(db, noLocal) {
         `<div id="ppLoading" class="center muted" style="padding:40px">Henter pladsplanlæggeren …</div>`,
       );
   }
+  // gemmes i browserens database: Pladser gemmer gennem Klassehjælper
+  if (IDBS.on) {
+    window.__ppBoot.noLocal = true;
+    noLocal = true;
+    save();
+  }
   // i browseren: læs dem ind nu og gem dem straks, så de også er der næste gang
   if (!noLocal)
     ppLoad()
@@ -8589,7 +8743,11 @@ function fileUse(d) {
 function clearBrowserData() {
   try {
     localStorage.removeItem(CFG.storeKey);
+    localStorage.removeItem(IDB_MARK);
   } catch (e) {}
+  IDBS.on = false;
+  clearTimeout(IDBS.timer);
+  if (typeof idbDel === "function") idbDel().catch(() => {});
   try {
     if (ppWin && ppWin.PP.setLocal) ppWin.PP.setLocal(false);
   } catch (e) {}
@@ -8674,11 +8832,19 @@ async function fileBackToBrowser() {
   try {
     await khIdb("readwrite", (s) => s.delete(handleKey()));
   } catch (e) {}
+  // tilbage i browseren: i databasen, hvis den virker – ellers i localStorage som før
+  if (typeof idbOk === "function" && idbOk()) {
+    IDBS.on = true;
+    try {
+      localStorage.setItem(IDB_MARK, "1");
+    } catch (e) {}
+    if (!(ppWin && ppWin.PP)) window.__ppBoot = { db: ppDump(), noLocal: true };
+  } else
+    try {
+      if (ppWin && ppWin.PP.setLocal) ppWin.PP.setLocal(true);
+      else if (window.__ppBoot && window.__ppBoot.db) window.__ppBoot.noLocal = false;
+    } catch (e) {}
   save();
-  try {
-    if (ppWin && ppWin.PP.setLocal) ppWin.PP.setLocal(true);
-    else if (window.__ppBoot && window.__ppBoot.db) window.__ppBoot.noLocal = false;
-  } catch (e) {}
   fileStatus();
   toast("Dine data gemmes nu i browseren igen.");
 }
@@ -8690,7 +8856,7 @@ function fileStatus() {
   if (!el) return;
   el.innerHTML = FILE.mode
     ? `<span class="fs-pill ${FILE.err ? "err" : ""}" title="Alle data gemmes i denne fil på computeren">🖥️ ${esc(FILE.handle ? FILE.handle.name : "")}</span>`
-    : `<span class="fs-pill web" title="Data gemmes i denne browser. Vælg 📁 Fil → Gem på computeren for at flytte dem.">🌐 Gemt i browseren</span>`;
+    : `<span class="fs-pill web" title="Data gemmes automatisk i denne browser${IDBS.on ? " (i browserens database)" : ""}. Vælg 📁 Fil → Gem på computeren for at flytte dem.">🌐 Gemt i browseren</span>`;
   $("btnFileBack").hidden = !FILE.mode;
   $("btnFileCreate").textContent = FILE.mode ? "💾 Gem nu" : "💾 Gem mine data på computeren";
   $("fileHint").textContent = FILE.mode
@@ -8751,6 +8917,7 @@ async function fileBoot(h) {
     FILE.handle = null;
     window.__ppBoot = null;
     $("fileGate").remove();
+    await idbBoot(); // gem i browserens database fremover
     fileStatus();
     toast(
       "Klassehjælper gemmer i browseren igen. Din fil på computeren er ikke rørt.",
@@ -8764,7 +8931,13 @@ async function fileBoot(h) {
   try {
     h = await khIdb("readonly", (s) => s.get(handleKey()));
   } catch (e) {}
-  fileBoot(h);
+  if (h) {
+    window.__khIdbWait = false; // filen gælder
+    fileBoot(h);
+  } else {
+    await idbBoot();
+    fileStatus();
+  }
   if (typeof guideMaybe === "function") setTimeout(() => guideMaybe(!!h), 300);
 })();
 // Én knap til at gemme: vælger selv den bedste måde i den browser, man bruger
@@ -8817,6 +8990,204 @@ function backupNag() {
   if (b) b.onclick = () => $("btnFileCreate").click();
 }
 setTimeout(backupNag, 4000);
+
+</script>
+    <script>
+"use strict";
+/* ================= BROWSERENS DATABASE (IndexedDB) =================
+   Klassehjælper og Pladser gemmes sammen i browserens database i stedet for i localStorage.
+   localStorage kan kun rumme ca. 5 MB, og billeder (skema, dukseplaner) fylder hurtigt.
+   - Første gang flyttes dataene fra localStorage til databasen. De fjernes først fra localStorage,
+     når de er læst tilbage og tjekket.
+   - Et lille mærke i localStorage (IDB_MARK) fortæller ved næste start, at dataene ligger i databasen.
+   - Virker databasen ikke (fx i et privat vindue i nogle browsere), bruges localStorage som før.
+   - Vælger man "Gem på computeren" (en fil), gælder filen – som før. */
+const DATA_DB = "klassehjaelper_data",
+  PP_KEY = "pladsplan_web"; // Pladsplanlæggerens nøgle i localStorage (fra dens config.js)
+const idbOk = () => {
+  try {
+    return typeof indexedDB !== "undefined" && !!indexedDB.open;
+  } catch (e) {
+    return false;
+  }
+};
+function dataIdb(mode, fn) {
+  return new Promise((res, rej) => {
+    let r;
+    try {
+      r = indexedDB.open(DATA_DB, 1);
+    } catch (e) {
+      return rej(e);
+    }
+    r.onupgradeneeded = () => r.result.createObjectStore("d");
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(Error("Databasen er optaget i et andet vindue"));
+    r.onsuccess = () => {
+      const db = r.result;
+      let tx;
+      try {
+        tx = db.transaction("d", mode);
+      } catch (e) {
+        db.close();
+        return rej(e);
+      }
+      const rq = fn(tx.objectStore("d"));
+      tx.oncomplete = () => {
+        db.close();
+        res(rq && rq.result);
+      };
+      tx.onerror = tx.onabort = () => {
+        db.close();
+        rej(tx.error || Error("Kunne ikke gemme"));
+      };
+    };
+  });
+}
+const idbGet = () => dataIdb("readonly", (s) => s.get(CFG.storeKey));
+const idbPut = (rec) => dataIdb("readwrite", (s) => s.put(rec, CFG.storeKey));
+const idbDel = () => dataIdb("readwrite", (s) => s.delete(CFG.storeKey));
+function idbRecord() {
+  return { v: 1, app: KH_VERSION, at: Date.now(), kh: JSON.stringify(DB), pp: ppDump() };
+}
+// gem lidt efter sidste ændring (ikke ved hvert tastetryk)
+function idbSaveSoon() {
+  clearTimeout(IDBS.timer);
+  IDBS.timer = setTimeout(idbWrite, 300);
+}
+async function idbWrite() {
+  clearTimeout(IDBS.timer);
+  IDBS.timer = 0;
+  if (!IDBS.on || window.__khIdbWait || window.__khWiped || FILE.mode) return;
+  if (IDBS.busy) return (IDBS.again = true);
+  IDBS.busy = true;
+  try {
+    await idbPut(idbRecord());
+    IDBS.at = Date.now();
+    if (IDBS.err) toast("✓ Dine data bliver gemt igen.", "ok");
+    IDBS.err = false;
+  } catch (e) {
+    if (!IDBS.err)
+      toast(
+        "Kunne ikke gemme i browseren" +
+          (e && /quota/i.test(e.name + e.message) ? " – der er ikke mere plads" : "") +
+          ". Gem en kopi under 📁 Fil, så intet går tabt.",
+        "warn",
+        8000,
+      );
+    IDBS.err = true;
+  }
+  IDBS.busy = false;
+  if (IDBS.again) {
+    IDBS.again = false;
+    idbWrite();
+  }
+}
+// gem med det samme, når vinduet skjules eller lukkes
+function idbFlush() {
+  if (IDBS.on && IDBS.timer) idbWrite();
+}
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && idbFlush());
+addEventListener("pagehide", idbFlush);
+
+// Første gang: flyt dataene fra localStorage til databasen
+async function idbMigrate() {
+  let pp = null;
+  try {
+    pp = localStorage.getItem(PP_KEY);
+  } catch (e) {}
+  const rec = idbRecord();
+  if (pp && !(ppWin && ppWin.PP)) rec.pp = pp;
+  await idbPut(rec);
+  const back = await idbGet();
+  if (!back || back.kh !== rec.kh) throw Error("Kontrollen af de flyttede data fejlede");
+  IDBS.on = true;
+  // Pladser gemmer nu gennem Klassehjælper
+  if (ppWin && ppWin.PP && ppWin.PP.setLocal) ppWin.PP.setLocal(false);
+  else window.__ppBoot = { db: rec.pp || null, noLocal: true };
+  try {
+    localStorage.setItem(IDB_MARK, "1");
+    localStorage.removeItem(CFG.storeKey);
+    localStorage.removeItem(PP_KEY);
+  } catch (e) {}
+}
+// Ved start: hent dataene fra databasen (eller flyt dem dertil første gang)
+async function idbBoot() {
+  const wait = !!window.__khIdbWait;
+  if (!idbOk()) {
+    if (wait) {
+      window.__khIdbWait = false;
+      toast("Browseren kan ikke åbne sin database, så dine data kunne ikke hentes. Åbn en sikkerhedskopi under 📁 Fil.", "warn", 10000);
+    }
+    return;
+  }
+  if (!wait) {
+    // første gang (eller efter "Gem i browseren igen"): flyt fra localStorage
+    try {
+      await idbMigrate();
+    } catch (e) {
+      IDBS.on = false; // localStorage bruges som før
+    }
+    return;
+  }
+  const gate = document.createElement("div");
+  gate.id = "idbGate";
+  gate.className = "file-gate soft";
+  gate.innerHTML = `<div class="card"><div style="font-size:36px">📚</div><h2>Henter dine data …</h2></div>`;
+  const gt = setTimeout(() => document.body.appendChild(gate), 250);
+  let rec = null,
+    err = null;
+  try {
+    rec = await idbGet();
+  } catch (e) {
+    err = e;
+  }
+  clearTimeout(gt);
+  gate.remove();
+  window.__khIdbWait = false;
+  IDBS.on = !err;
+  if (rec && rec.kh) {
+    try {
+      DB = JSON.parse(rec.kh);
+    } catch (e) {
+      DB = null;
+    }
+    fileNormalize();
+    window.__ppBoot = { db: rec.pp || null, noLocal: true };
+  } else {
+    window.__ppBoot = { db: null, noLocal: true };
+    toast(
+      err
+        ? "Dine data kunne ikke hentes fra browseren lige nu. Prøv at genindlæse siden – eller åbn en sikkerhedskopi under 📁 Fil. Intet bliver gemt, før det virker."
+        : "Dine data blev ikke fundet i browseren (måske er browserens data ryddet). Åbn en sikkerhedskopi under 📁 Fil.",
+      "warn",
+      12000,
+    );
+    if (err) window.__khIdbWait = true; // overskriv ikke noget, vi ikke kunne læse
+  }
+  renderClassSel();
+  renderNames();
+  renderAll();
+  if (typeof privacyCleanup === "function") privacyCleanup();
+  if (typeof fileStatus === "function") fileStatus();
+}
+// Hvor meget fylder dataene? (vises på privatlivssiden)
+async function storageInfo() {
+  let used = 0;
+  try {
+    used = new Blob([JSON.stringify(idbRecord())]).size;
+  } catch (e) {}
+  let quota = 0;
+  try {
+    const est = await navigator.storage.estimate();
+    quota = est.quota || 0;
+  } catch (e) {}
+  return { used, quota, where: FILE.mode ? "fil" : IDBS.on ? "idb" : "ls" };
+}
+const mb = (n) => (n / 1048576).toLocaleString("da-DK", { maximumFractionDigits: n < 1048576 ? 2 : 1 }) + " MB";
+// Bed browseren om ikke at rydde dataene af sig selv, når der mangler plads på computeren
+try {
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+} catch (e) {}
 
 </script>
     <script>
@@ -9194,7 +9565,7 @@ function timerPaint(force) {
     TM.left = 0;
     TM.done = true;
     chime();
-    document.querySelectorAll(".tm").forEach((t) => {
+    qa(".tm").forEach((t) => {
       t.classList.remove("ding");
       void t.offsetWidth;
       t.classList.add("ding");
@@ -9202,7 +9573,7 @@ function timerPaint(force) {
   }
   const light = timerLight();
   const frac = TM.mode === "down" ? clamp(now / TM.total, 0, 1) : (now % 60) / 60;
-  document.querySelectorAll(".tm").forEach((t) => {
+  qa(".tm").forEach((t) => {
     t.querySelector(".tm-time").textContent = fmt(now);
     const ring = t.querySelector(".tm-ring"),
       L = +ring.getAttribute("stroke-dasharray");
@@ -9788,7 +10159,7 @@ function gaugeSvg() {
 }
 function noisePaint() {
   const st = noiseState();
-  document.querySelectorAll(".nz").forEach((n) => {
+  qa(".nz").forEach((n) => {
     n.dataset.k = st.k;
     const nd = n.querySelector(".g-needle");
     if (nd)
@@ -9829,7 +10200,7 @@ document.addEventListener("input", (e) => {
   const k = s.dataset.nzset;
   DB.noise[k] = k === "beep" ? s.checked : +s.value;
   save();
-  document.querySelectorAll(".nz-lim").forEach((l) => (l.style.left = DB.noise.limit + "%"));
+  qa(".nz-lim").forEach((l) => (l.style.left = DB.noise.limit + "%"));
   noisePaint();
 });
 
@@ -9881,7 +10252,7 @@ function bdWake() {
   b.classList.remove("idle");
   clearTimeout(bdIdleT);
   bdIdleT = setTimeout(() => {
-    if (boardOpen() && document.fullscreenElement && !b.querySelector(".bd-top:hover"))
+    if (boardOpen() && b.ownerDocument.fullscreenElement && !b.querySelector(".bd-top:hover"))
       b.classList.add("idle");
   }, 3000);
 }
@@ -9901,6 +10272,12 @@ let bdReturn = null;
 function openBoard(only) {
   bdCustom = false;
   if (only) bdShow = [only];
+  // tavlevinduet er åbent: vis det dér, og bliv selv i Klassehjælper
+  if (typeof tvOn === "function" && tvOn()) {
+    renderBoard();
+    setTimeout(tvShown, 0); // efter at grupper, forløb o.l. har fyldt tavlen
+    return;
+  }
   if (!boardOpen()) bdReturn = document.activeElement;
   $("board").classList.add("on");
   // resten af siden kan ikke nås med Tab, mens tavlen er åben
@@ -9915,6 +10292,13 @@ function openBoard(only) {
 }
 function closeBoard() {
   if ($("bdKeys")) $("bdKeys").hidden = true;
+  // i tavlevinduet: vis hvileskærmen (ur og klasse) i stedet for at lukke
+  if (typeof tvOn === "function" && tvOn()) {
+    bdCustom = false;
+    bdShow = [];
+    renderBoard();
+    return;
+  }
   $("board").classList.remove("on", "idle");
   document.querySelector(".app").inert = false;
   const r = bdReturn;
@@ -9940,11 +10324,16 @@ function renderBoard() {
   g.dataset.n = bdShow.length;
   g.innerHTML = bdShow.map((k) => `<div class="bd-pane" data-w="${k}"></div>`).join("");
   bdShow.forEach((k) => WIDGETS[k].f(g.querySelector(`[data-w="${k}"]`), true));
-  if (!bdShow.length) g.innerHTML = `<p class="empty-s">Vælg hvad der skal vises øverst.</p>`;
+  if (!bdShow.length)
+    g.innerHTML =
+      typeof tvOn === "function" && tvOn()
+        ? `<div class="tv-rest"><div class="tv-clock">${pad2(new Date().getHours())}:${pad2(new Date().getMinutes())}</div><div class="tv-cls">${esc(cls().name)}</div></div>`
+        : `<p class="empty-s">Vælg hvad der skal vises øverst.</p>`;
 }
 function clock() {
   const d = new Date();
   $("bdClock").textContent = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  qa(".tv-clock").forEach((c) => (c.textContent = pad2(d.getHours()) + ":" + pad2(d.getMinutes())));
 }
 setInterval(clock, 5000);
 clock();
@@ -9952,8 +10341,8 @@ $("btnBoard").onclick = () => openBoard();
 $("bdClose").onclick = closeBoard;
 $("bdKeysBtn").onclick = () => bdKeysToggle();
 $("bdFull").onclick = () =>
-  document.fullscreenElement
-    ? document.exitFullscreen()
+  $("board").ownerDocument.fullscreenElement
+    ? $("board").ownerDocument.exitFullscreen()
     : $("board")
         .requestFullscreen()
         .catch(() => {});
@@ -10052,6 +10441,16 @@ function boardKey(e) {
   return false;
 }
 document.addEventListener("keydown", (e) => {
+  const fromTv = typeof tvOn === "function" && tvOn() && e.view === tvWin;
+  if (typeof tvOn === "function" && tvOn() && !fromTv) {
+    // tavlen ligger i tavlevinduet: Esc i Klassehjælper lukker kun dialoger og menuer her
+    if (e.key === "Escape") {
+      if ($("modal").classList.contains("on")) return e.preventDefault(), closeModal();
+      const mn = [...document.querySelectorAll("details[open]")].filter((d) => d.classList.contains("menu")).pop();
+      if (mn) return (mn.open = false), e.preventDefault();
+    }
+    return;
+  }
   if (e.key === "Escape") {
     // det øverste lag lukkes først: dialog → åben menu → genvejsoversigt → tavle
     if ($("modal").classList.contains("on")) return e.preventDefault(), closeModal();
@@ -15670,7 +16069,10 @@ function deleteAllModal() {
       if (typeof khIdb === "function") await khIdb("readwrite", (s) => s.delete(handleKey()));
     } catch (e) {}
     try {
-      [CFG.storeKey, "kh_theme", "pp_q3d", "pp_anim", "pp_big3d"].forEach((k) => localStorage.removeItem(k));
+      [CFG.storeKey, IDB_MARK, PP_KEY, "kh_theme", "pp_q3d", "pp_anim", "pp_big3d"].forEach((k) => localStorage.removeItem(k));
+      try {
+        indexedDB.deleteDatabase(DATA_DB);
+      } catch (e) {}
     } catch (e) {}
     window.__khWiped = true; // intet må gemmes igen, før siden er genindlæst
     closeModal();
@@ -15687,8 +16089,9 @@ function privacyModal() {
       <p>${
         fileMode
           ? "Dine data gemmes i <b>en fil på din computer</b> (se 📁 Fil). Intet gemmes i browseren."
-          : "Dine data gemmes <b>i din browser på denne computer</b> (localStorage). De sendes ikke til nogen server, og andre kan ikke se dem – men alle, der bruger samme computer og browserprofil, kan."
+          : `Dine data gemmes <b>i din browser på denne computer</b> (${IDBS.on ? "browserens database, IndexedDB" : "localStorage"}). De sendes ikke til nogen server, og andre kan ikke se dem – men alle, der bruger samme computer og browserprofil, kan.`
       } Data gemmes ikke krypteret, så brug din egen, låste computerkonto.</p>
+      <p class="small muted" id="privSize">Beregner, hvor meget dine data fylder …</p>
       <h3>Hvad må du skrive?</h3>
       <p>${PRIV_SHORT} Brug ikke fravær her som skolens officielle fraværsregistrering.</p>
       <h3>Kopier og filer</h3>
@@ -15716,6 +16119,14 @@ function privacyModal() {
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="b primary" data-pv="close">Luk</button></div>`,
     "wide",
   );
+  if (typeof storageInfo === "function")
+    storageInfo().then((x) => {
+      const el = $("privSize");
+      if (!el) return;
+      el.textContent =
+        `Dine data fylder ca. ${mb(x.used)}` +
+        (x.where === "idb" && x.quota ? ` – browseren har plads til ca. ${mb(x.quota)}.` : x.where === "ls" ? " – browserens almindelige lager (localStorage) har plads til ca. 5 MB." : ".");
+    });
   m.onclick = (e) => {
     const b = e.target.closest("[data-pv]");
     if (!b) return;
@@ -16954,8 +17365,22 @@ document.addEventListener("pointermove", (e) => {
     document.body.appendChild(D.ghost);
     D.card.classList.add("dragging");
     document.body.classList.add("dm-dragging");
+    if (typeof tvOn === "function" && tvOn()) tvDropZone(true);
   }
   D.ghost.style.transform = `translate(${e.clientX - D.dx}px, ${e.clientY - D.dy}px) rotate(1.5deg)`;
+  // over feltet "Til tavlen": modulerne bliver, hvor de er
+  const overTv = typeof tvOverDrop === "function" && tvOverDrop(e.clientX, e.clientY);
+  D.ghost.classList.toggle("to-tv", overTv);
+  if (overTv) {
+    if (dashOver) {
+      dashOver = null;
+      D.o = null;
+      dashLayout();
+    }
+    D.toTv = true;
+    return;
+  }
+  D.toTv = false;
   const host = $("dash"),
     hr = host.getBoundingClientRect(),
     unit = (hr.width - DASH_GAP * 11) / 12,
@@ -16990,6 +17415,12 @@ function dashDragEnd(e) {
   if (D.ghost) D.ghost.remove();
   document.body.classList.remove("dm-dragging");
   D.card.classList.remove("dragging");
+  if (typeof tvDropZone === "function") tvDropZone(false);
+  if (D.toTv) {
+    dashOver = null;
+    dashLayout();
+    return tvAdd(dashCfg().mods[D.mi].t);
+  }
   const cancel = e && e.type === "pointercancel";
   if (!cancel && dashOver) {
     dashLayout();
@@ -17186,7 +17617,7 @@ function newsList(big) {
     .join("")}</ol>`;
 }
 function newsPaint() {
-  document.querySelectorAll(".news-host").forEach((h) => {
+  qa(".news-host").forEach((h) => {
     const big = h.classList.contains("big");
     let s = newsList(big);
     if (NEWS.busy && !s)
@@ -17270,7 +17701,7 @@ function nqHtml() {
     ${done ? `<div class="row"><small class="muted">${esc(q.x)}</small><span class="sp"></span><button class="b primary sm" data-nq="next">Næste →</button></div>` : ""}</div>`;
 }
 function nqPaint() {
-  document.querySelectorAll(".nq-host").forEach((h) => (h.innerHTML = nqHtml()));
+  qa(".nq-host").forEach((h) => (h.innerHTML = nqHtml()));
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-nq]");
@@ -18085,7 +18516,7 @@ function wxAdvice(cur, day) {
   return a;
 }
 function wxPaint() {
-  document.querySelectorAll(".wx-host").forEach((h) => {
+  qa(".wx-host").forEach((h) => {
     const big = h.classList.contains("big");
     if (WX.busy && !WX.d)
       return (h.innerHTML = `<div class="center muted"><div class="spinner"></div>Henter vejret …</div>`);
@@ -19337,6 +19768,203 @@ WIDGETS.quiz = { n: "🧠 Quiz", f: renderQuiz };
 </script>
     <script>
 "use strict";
+/* ================= TAVLEVINDUE =================
+   Tavlen kan ligge i et ekstra vindue på smartboardet (skærm 2), mens læreren arbejder videre i
+   Klassehjælper på sin egen skærm. Alt styres herfra: ⛶ på et modul, "Vis på tavlen", grupper og
+   forløb sendes til tavlevinduet, og man kan trække et modul hen på feltet "📺 Til tavlen".
+   Vinduet er en tom side (about:blank) med samme oprindelse, så Klassehjælper tegner direkte i det –
+   der bruges ingen server, og intet sendes nogen steder hen.
+   - Tavlens element (#board) flyttes over i vinduet og tilbage igen, når det lukkes.
+   - Klassehjælpers knaplyttere (noteret i tavle-pre.js) sættes også på vinduet.
+   - Har browseren adgang til skærmene (Edge/Chrome, "Vinduesstyring"), lægges vinduet selv på
+     den anden skærm. */
+let tvWin = null;
+window.__tvDoc = null;
+const tvOn = () => !!(tvWin && !tvWin.closed && window.__tvDoc);
+
+// Kopiér Klassehjælpers udseende (farver, tema) til tavlevinduet
+function tvCopyLook() {
+  const d = window.__tvDoc;
+  if (!d) return;
+  [...document.documentElement.attributes].forEach((a) => d.documentElement.setAttribute(a.name, a.value));
+  d.body.className = document.body.className + " tv-body";
+  d.head.querySelectorAll("style[data-kh]").forEach((s) => s.remove());
+  document.querySelectorAll("style").forEach((s) => {
+    const c = d.createElement("style");
+    c.dataset.kh = "1";
+    c.textContent = s.textContent;
+    d.head.appendChild(c);
+  });
+}
+new MutationObserver(() => tvOn() && tvCopyLook()).observe(document.documentElement, { attributes: true });
+
+// Læg vinduet på den anden skærm, hvis browseren må se skærmene
+async function tvPlace(ask) {
+  if (!tvOn() || !("getScreenDetails" in window)) return false;
+  try {
+    if (!ask) {
+      const st = await navigator.permissions.query({ name: "window-management" });
+      if (st.state !== "granted") return false;
+    }
+    const sd = await window.getScreenDetails();
+    const other = sd.screens.find((s) => s !== sd.currentScreen) || null;
+    if (!other) return false;
+    tvWin.moveTo(other.availLeft, other.availTop);
+    tvWin.resizeTo(other.availWidth, other.availHeight);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function tvOpen() {
+  if (tvOn()) {
+    tvWin.focus();
+    return;
+  }
+  const w = window.open("", "khTavle", "popup=yes,width=1280,height=760,left=60,top=60");
+  if (!w) return toast("Browseren blokerede tavlevinduet. Tillad pop op-vinduer for Klassehjælper og prøv igen.", "warn", 7000);
+  tvWin = w;
+  const d = w.document;
+  d.open();
+  d.write('<!doctype html><html lang="da"><head><meta charset="utf-8"><title>Klassehjælper – tavle</title></head><body></body></html>');
+  d.close();
+  window.__tvDoc = d;
+  tvCopyLook();
+  // luk først en åben tavle her i vinduet
+  if (boardOpen()) closeBoardHere();
+  const b = $("board");
+  d.body.appendChild(d.adoptNode(b));
+  b.classList.add("on", "tv");
+  b.classList.remove("idle");
+  // samme knaplyttere som i Klassehjælper
+  (window.__docListeners || []).forEach(([t, fn, o]) => d.addEventListener(t, fn, o));
+  ["mousemove", "pointerdown", "keydown", "touchstart"].forEach((ev) => d.addEventListener(ev, bdWake, { passive: true }));
+  // en kort vejledning i vinduet, indtil man har brugt det
+  const help = d.createElement("div");
+  help.id = "tvHelp";
+  help.className = "tv-help";
+  help.innerHTML = `<b>🖥️ Tavlevinduet</b><span>Træk vinduet over på smartboardet, og tryk <kbd>F</kbd> (eller ⛶) for fuld skærm.</span>
+    ${"getScreenDetails" in window ? `<button class="b soft sm" id="tvFind">🔎 Læg det selv på den anden skærm</button>` : ""}
+    <button class="icon-btn sm" id="tvHelpX" aria-label="Luk vejledningen">✕</button>`;
+  b.appendChild(help);
+  const hb = d.getElementById("tvFind");
+  if (hb)
+    hb.onclick = async () => {
+      if (await tvPlace(true)) help.remove();
+      else toast("Der blev ikke fundet en anden skærm – træk vinduet over på smartboardet.", "info", 6000);
+    };
+  d.getElementById("tvHelpX").onclick = () => help.remove();
+  w.addEventListener("pagehide", tvClosed);
+  bdApply();
+  bdWake();
+  renderBoard();
+  tvPlace(false).then((ok) => ok && help.remove());
+  tvStatus();
+  if (curTab === "timen") rerenderTimen();
+}
+// den almindelige tavle (over hele Klassehjælper) lukkes, uden at tavlevinduet bliver brugt
+function closeBoardHere() {
+  const w = tvWin;
+  tvWin = null;
+  closeBoard();
+  tvWin = w;
+}
+// vinduet er lukket: tavlen flyttes tilbage til Klassehjælper
+function tvClosed() {
+  const d = window.__tvDoc;
+  window.__tvDoc = null;
+  tvWin = null;
+  const b = d && d.getElementById("board");
+  if (b) {
+    b.classList.remove("on", "tv", "idle");
+    const h = b.querySelector("#tvHelp");
+    if (h) h.remove();
+    document.body.insertBefore(document.adoptNode(b), $("modal"));
+  }
+  bdCustom = false;
+  tvStatus();
+}
+function tvClose() {
+  if (tvWin && !tvWin.closed) tvWin.close();
+  tvClosed();
+}
+addEventListener("pagehide", () => tvWin && !tvWin.closed && tvWin.close());
+setInterval(() => tvWin && tvWin.closed && tvClosed(), 1500);
+
+// Knappen i "I timen" viser, om vinduet er åbent
+function tvStatus() {
+  const b = $("btnTv");
+  if (b) {
+    b.textContent = tvOn() ? "🖥️ Luk tavlevindue" : "🖥️ Tavlevindue";
+    b.classList.toggle("on", tvOn());
+  }
+  const bb = $("btnBoard");
+  if (bb) bb.textContent = tvOn() ? "📺 Send til tavlen" : "📺 Vis på tavlen";
+  document.body.classList.toggle("tv-open", tvOn());
+}
+// lille bekræftelse, når noget er sendt til tavlen
+function tvShown() {
+  // vejledningen forsvinder lidt efter, at tavlen er taget i brug
+  const h = $("tvHelp");
+  if (h && !h.dataset.t) h.dataset.t = setTimeout(() => h.remove(), 6000);
+  const n = bdCustom ? ($("board").querySelector(".bd-h") || {}).textContent : bdShow.map((k) => (WIDGETS[k] || {}).n).filter(Boolean).join(", ");
+  toast(`📺 På tavlen: ${esc(n || "tavlen")}`, "ok", 1800);
+}
+$("btnTv").onclick = () => (tvOn() ? tvClose() : tvOpen());
+
+/* ---------- træk et modul hen på "📺 Til tavlen" ---------- */
+// Feltet vises øverst, mens man trækker et modul, og kun når tavlevinduet er åbent.
+function tvDropZone(show) {
+  let z = document.getElementById("tvDrop");
+  if (!z && show) {
+    z = document.createElement("div");
+    z.id = "tvDrop";
+    z.className = "tv-drop";
+    z.innerHTML = "📺 Slip her for at vise det på tavlen";
+    document.body.appendChild(z);
+  }
+  if (z) z.classList.toggle("on", !!show);
+  return z;
+}
+function tvOverDrop(x, y) {
+  const z = document.getElementById("tvDrop");
+  if (!z || !z.classList.contains("on")) return false;
+  const r = z.getBoundingClientRect();
+  const over = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  z.classList.toggle("hot", over);
+  return over;
+}
+// et modul lagt på tavlen: vises sammen med det, der allerede er der (højst 4)
+function tvAdd(k) {
+  if (!WIDGETS[k]) return toast("Det modul kan ikke vises på tavlen.", "info");
+  if (bdCustom) bdShow = [];
+  bdCustom = false;
+  bdShow = [...bdShow.filter((x) => x !== k), k].slice(-4);
+  openBoard();
+}
+
+/* ---------- pladsplanen på tavlen ---------- */
+function renderPladsBoard(el, big) {
+  el.innerHTML = `<h2 class="bd-h">🪑 Pladsplan</h2><p class="muted">Henter pladsplanen …</p>`;
+  ppSync(false)
+    .then(() => {
+      const p = ppWin && ppWin.PP.planSvg ? ppWin.PP.planSvg(today()) : null;
+      el.innerHTML = p
+        ? `<h2 class="bd-h">🪑 ${esc(p.title)}</h2><div class="bd-plan">${p.svg}</div>`
+        : `<h2 class="bd-h">🪑 Pladsplan</h2><p class="empty-s">Der er ingen pladsplan for denne uge. Lav den under 🪑 Pladser.</p>`;
+    })
+    .catch(() => (el.innerHTML = `<p class="empty-s">Pladsplanen kunne ikke hentes.</p>`));
+}
+WIDGETS.plads = { n: "🪑 Pladsplan", f: renderPladsBoard };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tvadd]");
+  if (b) tvAdd(b.dataset.tvadd);
+});
+
+</script>
+    <script>
+"use strict";
 /* Pladser: hele Pladsplanlæggeren ligger inde i Klassehjælper.
    Den indlæses først, når den skal bruges, og deler klasser og elevlister med resten af
    Klassehjælper. Pladsplanlæggerens egne data (lokaler, regler og planer) gemmes som før. */
@@ -19377,6 +20005,7 @@ function ppLoad() {
     ppWin.PP.onChange = () => {
       ppPull();
       if (FILE.mode) fileSaveSoon();
+      else if (IDBS.on && !window.__khIdbWait) idbSaveSoon();
     };
     $("ppLoading").remove();
     return ppWin.PP;
