@@ -7304,7 +7304,7 @@ function svg2d(wk, opt) {
       else
         s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - 9)}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700">${i + 1}</text>`;
       if (name)
-        s += `<text${dn} x="${f1(X(p.dx))}" y="${f1(Y(p.dy) + 13)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${THEME.name}">${esc(name)}</text>`;
+        s += nameText(name, X(p.dx), Y(p.dy) + 13, fs, (t.len * S) / t.n - 8, `${dn} font-weight="700" fill="${THEME.name}"`);
     } else {
       const mx = (p.dx * 2 + p.px) / 3,
         my = (p.dy * 2 + p.py) / 3;
@@ -7313,7 +7313,7 @@ function svg2d(wk, opt) {
       else
         s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - (name ? 10 : -4))}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700" stroke="${opt.groupOf ? "none" : deskColor(G, t)}" stroke-width="3" paint-order="stroke">${i + 1}</text>`;
       if (name)
-        s += `<text${dn} x="${f1(X(mx))}" y="${f1(Y(my) + 12)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${THEME.name}" stroke="${THEME.halo}" stroke-width="4" paint-order="stroke">${esc(name)}</text>`;
+        s += nameText(name, X(mx), Y(my) + 12, fs, Math.max(t.depth * S, (t.len * S) / t.n) + 10, `${dn} font-weight="700" fill="${THEME.name}" stroke="${THEME.halo}" stroke-width="4" paint-order="stroke"`);
     }
     if (opt.interactive && name && lockedSeatOf(name) === i)
       s += `<text class="lockmark" x="${f1(X(p.dx) + 22)}" y="${f1(Y(p.dy) - 12)}" text-anchor="middle" font-size="13"><title>${esc(name)} er låst til plads ${i + 1}</title>🔒</text>`;
@@ -8073,6 +8073,35 @@ $("btnBoard").onclick = () => {
 };
 // Tavlen: skifter man uge, glider navnene fra deres gamle pladser til de nye ("🎬 Afslør" viser det igen).
 let boardKey = null;
+// lange navne skal blive på pladsen: del ved bindestreg/mellemrum over to linjer, ellers mindre skrift
+const r1 = (v) => Math.round(v * 10) / 10;
+let nameCtx = null;
+function nameW(str, fs) {
+  try {
+    if (!nameCtx) nameCtx = document.createElement("canvas").getContext("2d");
+    nameCtx.font = `700 ${fs}px Segoe UI,system-ui,sans-serif`;
+    return nameCtx.measureText(str).width;
+  } catch (e) {
+    return str.length * fs * 0.6;
+  }
+}
+function nameText(name, x, y, fs, avail, attrs) {
+  const one = (f, extra = "") =>
+    `<text${attrs} x="${r1(x)}" y="${r1(y)}" text-anchor="middle" font-size="${r1(f)}"${extra}>${esc(name)}</text>`;
+  if (!(avail > 0) || nameW(name, fs) <= avail) return one(fs);
+  const cut = name.search(/[-\s](?=\S)/);
+  if (cut > 0) {
+    const a = name.slice(0, cut + 1).trim(),
+      b = name.slice(cut + 1).trim();
+    const f = Math.max(8, Math.min(fs, (fs * avail) / Math.max(nameW(a, fs), nameW(b, fs))));
+    const lh = f * 1.05,
+      y1 = y - lh / 2 + 1;
+    const fitL = (t) => (nameW(t, f) > avail ? ` textLength="${r1(avail)}" lengthAdjust="spacingAndGlyphs"` : "");
+    return `<text${attrs} x="${r1(x)}" y="${r1(y1)}" text-anchor="middle" font-size="${r1(f)}"><tspan x="${r1(x)}"${fitL(a)}>${esc(a)}</tspan><tspan x="${r1(x)}" dy="${r1(lh)}"${fitL(b)}>${esc(b)}</tspan></text>`;
+  }
+  const f = Math.max(8, (fs * avail) / nameW(name, fs));
+  return one(f, nameW(name, f) > avail ? ` textLength="${r1(avail)}" lengthAdjust="spacingAndGlyphs"` : "");
+}
 function boardNamePos(svg) {
   const m = {};
   if (svg)
