@@ -2113,3 +2113,10 @@ span.empty {
   padding: 4px 2px;
   text-align: left;
 }
+
+/* inde i Klassehjælper: Klassehjælper gemmer data – ingen fælles fil her */
+html.embed #btnShNew,
+html.embed #btnShOpen,
+html.embed #btnShOff {
+  display: none !important;
+}

@@ -11,7 +11,7 @@ Dette dokument beskriver, hvordan Klassehjælper gemmer data, og hvordan delene 
 | localStorage `<storeKey>_idb` = `"1"` | Mærke: data ligger i IndexedDB | Sættes ved flytningen |
 | localStorage `<storeKey>_nød` | Nødkopi, der skrives, når siden lukkes med ændringer, som databasen ikke har nået at gemme. Bruges ved næste start, hvis den er nyere, og slettes derefter | `idbFlush` |
 | localStorage `<storeKey>` | Klassehjælpers data (kun hvis IndexedDB ikke virker, eller før flytningen) | Tilbagefald |
-| localStorage `pladsplan_web` | Pladsplanlæggerens data (kun før flytningen eller i den selvstændige Pladsplanlægger) | Tilbagefald |
+| localStorage `pladsplan_web` | Pladsplanlæggerens data – gemt af Klassehjælper, når IndexedDB ikke virker (og i den selvstændige Pladsplanlægger) | Tilbagefald |
 | En fil, brugeren vælger (File System Access) | `{ klassehjaelper: 2, app, kh, pp }` – samme som en sikkerhedskopi. databasen `klassehjaelper_fil` husker, hvilken fil der er valgt | "Gem på computeren" (`js/lager.js`). Så ligger intet i browserens lager |
 | localStorage `kh_theme`, `pp_q3d`, `pp_anim`, `pp_big3d` | Små visningsvalg (tema, 3D) – ingen elevdata | Altid |
 
@@ -99,7 +99,12 @@ index.html  ── scripts i denne rækkefølge (vigtig):
   … → timen.js → moduler.js → dukse.js → grupper.js → forloeb.js → … → quiz.js → tavlevindue.js → opstart.js → start.js
 ```
 
-- **Pladser** kører i en `<iframe srcdoc>` (`js/pladser.js`) med den indbyggede Pladsplanlægger (`vendor/pladsplan.html`, gzip+base64 i filen). Klassehjælper og planlæggeren bruger hinanden direkte via `ppWin.PP` (fx `planSvg`, `generate`, `setAbsent`, `setLocal`, `dump`, `onChange`). Iframen arver Klassehjælpers CSP.
+- **Pladser** kører i en lukket `<iframe srcdoc sandbox="allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox">` (uden `allow-same-origin`, `js/pladser.js`) med den indbyggede Pladsplanlægger (`vendor/pladsplan.html`, gzip+base64 i filen). Iframen har en ukendt oprindelse ("null"): den kan ikke nå Klassehjælpers vindue, data eller browserens lager, og Klassehjælper kan ikke række ind i den. Iframen arver Klassehjælpers CSP.
+  - **Start:** startdata ligger som `<script type="application/json" id="khBoot">` i iframen: `{ db, noLocal: true, tok, prefs, dark }`. `tok` er en tilfældig nøgle pr. start.
+  - **Kald fra Klassehjælper** (`ppRpc` → `PPX`): `postMessage({ ch: "kh-pp", tok, id, m, a })`. Planlæggeren svarer kun på beskeder fra vinduet ovenover med den rigtige nøgle og kun for metoderne i `PP_ALLOW` (`setAbsent, setDark, setGroups, current, ensure, select, students, planSvg, seats, dump, setSchoolHolidays, rules, setStudents, rename, generate`). Svar: `{ id, r }` eller `{ id, err }`.
+  - **Hændelser fra planlæggeren** (`khPost`): `ready` og `change` (`{ dump, cur }` – Klassehjælper gemmer `dump` som `ppCache` og retter elevliste og navn), `editGroups`, `exportRules`, `pref` (kun `pp_q3d`, `pp_anim`, `pp_big3d`). Klassehjælper tager kun imod fra sin egen iframe (`e.source`) med den rigtige nøgle og tjekker indholdet (elevlister er tekst, regler er navnepar, størrelser er begrænsede).
+  - **Pladsplanens tegning** (`planSvg`) renses i Klassehjælper (`ppSafeSvg`): kun tegne-elementer, ingen scripts, `on…`-attributter eller links ud af tegningen.
+  - **Lager:** Klassehjælper gemmer altid Pladsers data – i databasen, i filen eller (uden database) i localStorage `pladsplan_web`. Planlæggeren har intet lager selv i Klassehjælper; den fælles fil (deling) er slået fra dér.
 - **Tavlevinduet** (`js/tavlevindue.js`): `#board` flyttes ind i et `about:blank`-vindue. `$()` og `qa()` leder i begge vinduer. Lyttere på `document`, der er noteret af `tavle-pre.js`, sættes også på vinduet.
 - **PDF** (`js/parse.js`): pdf.js ligger gzip-pakket i filen. Byggescriptet laver `export{…}` om til et globalt objekt, og pdf.js indsættes som et script, hvis sha256 er godkendt i CSP'en.
 - **CSP** (`build.mjs`): `script-src` består af sha256 for hvert script i filen, i Pladsplanlæggeren og i pdf.js. Der er ingen `'unsafe-inline'` og intet `blob:`. Inline-kode i HTML (`onclick="…"`) får byggescriptet til at stoppe.
@@ -107,4 +112,4 @@ index.html  ── scripts i denne rækkefølge (vigtig):
 
 ## 6. Tests (Playwright, `/ktest`)
 
-Centrale tests: `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
+Centrale tests: `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.

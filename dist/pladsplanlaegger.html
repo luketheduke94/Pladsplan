@@ -2126,6 +2126,13 @@ span.empty {
   text-align: left;
 }
 
+/* inde i Klassehjælper: Klassehjælper gemmer data – ingen fælles fil her */
+html.embed #btnShNew,
+html.embed #btnShOpen,
+html.embed #btnShOff {
+  display: none !important;
+}
+
 </style>
   </head>
   <body>
@@ -4144,19 +4151,45 @@ function normalizeClass(c) {
   c.notes = c.notes || "";
   return c;
 }
-// Inde i Klassehjælper kan data komme fra en fil på computeren i stedet for fra browseren:
-// Klassehjælper sætter window.__ppBoot = { db: "json" | null, noLocal: true } før planlæggeren starter.
+// Inde i Klassehjælper kører planlæggeren i en lukket iframe (sandbox uden samme oprindelse): den kan
+// ikke nå Klassehjælpers vindue eller browserens lager. Startdata ligger i <script id="khBoot"
+// type="application/json"> = { db: "json" | null, noLocal: true, tok, prefs, dark }, og al kontakt
+// går gennem postMessage (se "bro til Klassehjælper" nederst).
+const EMBED = document.documentElement.classList.contains("embed");
 const PP_BOOT = (() => {
+  try {
+    const el = document.getElementById("khBoot");
+    if (el) return JSON.parse(el.textContent);
+  } catch (e) {}
   try {
     return (window.parent !== window && window.parent.__ppBoot) || null;
   } catch (e) {
     return null;
   }
 })();
+// browserens lager – eller, i den lukkede iframe, et lager i hukommelsen, hvor små visningsvalg
+// (3D-kvalitet, animation, store navne) sendes til Klassehjælper og gemmes dér
+const LS = (() => {
+  try {
+    const s = window.localStorage;
+    s.getItem("x");
+    return s;
+  } catch (e) {
+    const m = new Map(Object.entries((PP_BOOT && PP_BOOT.prefs) || {}));
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => {
+        m.set(k, String(v));
+        if (typeof khPost === "function") khPost("pref", { k, v: String(v) });
+      },
+      removeItem: (k) => m.delete(k),
+    };
+  }
+})();
 let LOCAL_SAVE = !(PP_BOOT && PP_BOOT.noLocal);
 function loadDB() {
   try {
-    const t = PP_BOOT ? PP_BOOT.db : localStorage.getItem(STORE_KEY);
+    const t = PP_BOOT ? PP_BOOT.db : LS.getItem(STORE_KEY);
     if (!t) return null;
     const d = JSON.parse(t);
     if (d.classes) {
@@ -4189,12 +4222,12 @@ function dbJson() {
 function persistLocal() {
   if (!LOCAL_SAVE) return;
   try {
-    localStorage.setItem(STORE_KEY, dbJson());
+    LS.setItem(STORE_KEY, dbJson());
   } catch (e) {}
 }
 if (!LOCAL_SAVE)
   try {
-    localStorage.removeItem(STORE_KEY);
+    LS.removeItem(STORE_KEY);
   } catch (e) {}
 function persist() {
   persistLocal();
@@ -8866,7 +8899,7 @@ function labelScale(me) {
 // glider til nye pladser, billede (PNG) og 3D på tavlen. En let udgave bruges på langsomme computere.
 let Q3 = "auto"; // "auto" | "hi" | "lo"
 try {
-  Q3 = localStorage.getItem("pp_q3d") || "auto";
+  Q3 = LS.getItem("pp_q3d") || "auto";
 } catch (e) {}
 let Q3_EFF = Q3 === "lo" ? "lo" : "hi"; // den udgave, der faktisk vises
 const isDark3d = () => {
@@ -9531,7 +9564,7 @@ function animStep(me, now) {
 }
 let anim3dOn = true;
 try {
-  anim3dOn = localStorage.getItem("pp_anim") !== "0";
+  anim3dOn = LS.getItem("pp_anim") !== "0";
 } catch (e) {}
 function show3d(wk) {
   if (typeof THREE === "undefined" || !webglOk()) {
@@ -9651,7 +9684,7 @@ document.addEventListener("fullscreenchange", () => {
 
 // "Store navne" i 3D (huskes i browseren)
 try {
-  LBL_BIG = localStorage.getItem("pp_big3d") === "1";
+  LBL_BIG = LS.getItem("pp_big3d") === "1";
 } catch (e) {}
 function big3dBtn() {
   const b = $("btnBig3d");
@@ -9662,7 +9695,7 @@ if ($("btnBig3d"))
   $("btnBig3d").onclick = () => {
     LBL_BIG = !LBL_BIG;
     try {
-      localStorage.setItem("pp_big3d", LBL_BIG ? "1" : "0");
+      LS.setItem("pp_big3d", LBL_BIG ? "1" : "0");
     } catch (e) {}
     if (T3) T3.lblK = null;
     big3dBtn();
@@ -9674,7 +9707,7 @@ if ($("btnQ3d"))
     Q3_EFF = Q3_EFF === "lo" ? "hi" : "lo";
     Q3 = Q3_EFF;
     try {
-      localStorage.setItem("pp_q3d", Q3);
+      LS.setItem("pp_q3d", Q3);
     } catch (e) {}
     const wk = curWeekObj();
     if (wk) show3d(wk);
@@ -9684,7 +9717,7 @@ if ($("btnAnim3d"))
   $("btnAnim3d").onclick = () => {
     anim3dOn = !anim3dOn;
     try {
-      localStorage.setItem("pp_anim", anim3dOn ? "1" : "0");
+      LS.setItem("pp_anim", anim3dOn ? "1" : "0");
     } catch (e) {}
     q3dBtn();
   };
@@ -9809,7 +9842,7 @@ document.addEventListener("click", (e) => {
 $("fileOpen").addEventListener("change", () => closeMenus());
 // ================= shared file =================
 let SH = null;
-const FS_OK = !IN_ARTIFACT && typeof window.showOpenFilePicker === "function";
+const FS_OK = !IN_ARTIFACT && !EMBED && typeof window.showOpenFilePicker === "function";
 const FS_TYPES = [{ description: "Pladsplan", accept: { "application/json": [".json"] } }];
 function idb() {
   return new Promise((res, rej) => {
@@ -9995,8 +10028,8 @@ async function shConnect(handle, create) {
     const txt = await f.text();
     if (txt.trim()) {
       try {
-        if (!localStorage.getItem(STORE_KEY + "_local"))
-          localStorage.setItem(STORE_KEY + "_local", dbJson());
+        if (!LS.getItem(STORE_KEY + "_local"))
+          LS.setItem(STORE_KEY + "_local", dbJson());
       } catch (e) {}
       shApply(txt, f.lastModified);
     } else {
@@ -10060,9 +10093,9 @@ $("btnShOff").onclick = async () => {
   } catch (e) {}
   let msg = "Forbindelsen er afbrudt. Klasserne ligger stadig i den fælles fil.";
   try {
-    const b = localStorage.getItem(STORE_KEY + "_local");
+    const b = LS.getItem(STORE_KEY + "_local");
     if (b) {
-      localStorage.removeItem(STORE_KEY + "_local");
+      LS.removeItem(STORE_KEY + "_local");
       DB = { version: 2, classes: parseDB(b), cur: 0 };
       C = DB.classes[0];
       undoStack = [];
@@ -10181,6 +10214,7 @@ window.PP = {
   // Klassehjælper skifter mellem lyst og mørkt tema
   setDark(dark) {
     dark = !!dark;
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
     if (dark === ppDark) return;
     ppDark = dark;
     const t = Object.assign({}, THEME_LIGHT, dark ? THEME_DARK : {});
@@ -10267,8 +10301,8 @@ window.PP = {
   setLocal(on) {
     LOCAL_SAVE = !!on;
     try {
-      if (on) localStorage.setItem(STORE_KEY, dbJson());
-      else localStorage.removeItem(STORE_KEY);
+      if (on) LS.setItem(STORE_KEY, dbJson());
+      else LS.removeItem(STORE_KEY);
     } catch (e) {}
   },
   onExportRules: null,
@@ -10350,6 +10384,40 @@ if (document.documentElement.classList.contains("embed")) {
 }
 $("btnUndo").disabled = true;
 refreshAll(true);
+
+/* ================= bro til Klassehjælper =================
+   Kun i Klassehjælper (EMBED). Beskeder skal komme fra vinduet ovenover og have den nøgle, Klassehjælper
+   gav ved start. Kun funktionerne i PP_ALLOW kan kaldes udefra. */
+const PP_ALLOW = new Set([
+  "setAbsent", "setDark", "setGroups", "current", "ensure", "select", "students", "planSvg",
+  "seats", "dump", "setSchoolHolidays", "rules", "setStudents", "rename", "generate",
+]);
+const KH_TOK = PP_BOOT && typeof PP_BOOT.tok === "string" ? PP_BOOT.tok : null;
+function khPost(ev, data) {
+  if (!EMBED || !KH_TOK || window.parent === window) return;
+  try {
+    window.parent.postMessage({ ch: "kh-pp", tok: KH_TOK, ev, data }, "*");
+  } catch (e) {}
+}
+if (EMBED && KH_TOK) {
+  window.addEventListener("message", async (e) => {
+    const d = e.data;
+    if (e.source !== window.parent || !d || d.ch !== "kh-pp" || d.tok !== KH_TOK || typeof d.m !== "string") return;
+    const reply = (o) => window.parent.postMessage(Object.assign({ ch: "kh-pp", tok: KH_TOK, id: d.id }, o), "*");
+    if (!PP_ALLOW.has(d.m) || typeof window.PP[d.m] !== "function") return reply({ err: "Ukendt kald: " + d.m });
+    try {
+      const r = await window.PP[d.m](...(Array.isArray(d.a) ? d.a : []));
+      reply({ r: r === undefined ? null : r });
+    } catch (err) {
+      reply({ err: String((err && err.message) || err) });
+    }
+  });
+  window.PP.onChange = () => khPost("change", { dump: dbJson(), cur: window.PP.current() });
+  window.PP.onEditGroups = () => khPost("editGroups");
+  window.PP.onExportRules = (data) => khPost("exportRules", data);
+  if (PP_BOOT && PP_BOOT.dark) window.PP.setDark(true);
+  khPost("ready", { dump: dbJson(), cur: window.PP.current() });
+}
 
 </script>
     <script>
