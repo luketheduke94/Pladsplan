@@ -7,7 +7,7 @@
          tjenester (nyheder, vejr, skolens skemaer, Google Docs-links). Ingen kode udefra. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; manifest-src 'self'; worker-src 'self'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob: https://thlang.dk; font-src data:; media-src data: blob:; frame-src 'self' blob: data: about:; connect-src https://luketheduke94.github.io https://www.dr.dk https://feeds.bbci.co.uk https://api.allorigins.win https://corsproxy.io https://api.rss2json.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://docs.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; manifest-src 'self'; worker-src 'self'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob: https://thlang.dk; font-src data:; media-src data: blob:; frame-src 'self' blob: data: about:; connect-src https://luketheduke94.github.io https://www.dr.dk https://feeds.bbci.co.uk https://raw.githubusercontent.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://docs.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Klassehjælper</title>
     <style>
@@ -1832,6 +1832,7 @@ details.menu:not([open]) > .menu-pop {
     height: calc(100dvh - env(titlebar-area-height, 33px));
   }
 }
+.modal-card:focus, #board:focus { outline: none; }
 
 </style>
     <style>
@@ -6355,6 +6356,39 @@ body.dm-resizing .dash.free > .dmod {
 html[data-theme="dark"] .bb-jul {
   color: #fca5a5;
 }
+/* tastaturgenveje på tavlen */
+.bd-keys {
+  position: absolute;
+  top: 70px;
+  right: 24px;
+  z-index: 5;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.3);
+  padding: 18px 22px;
+  max-width: 460px;
+  font-size: 15px;
+}
+.bd-keys h3 {
+  margin: 0 0 10px;
+}
+.bd-keys td {
+  padding: 4px 8px 4px 0;
+  vertical-align: top;
+}
+.bd-keys kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  background: var(--bg);
+  font: 700 13px/1.4 inherit;
+  text-align: center;
+  white-space: nowrap;
+}
 
 </style>
     <style>
@@ -6873,6 +6907,7 @@ main a {
               </div>
               <div class="pact">
                 <button class="b soft" id="btnDashEdit" hidden></button>
+                <button class="b soft" id="btnNewLesson" title="Klar til næste time: ny runde i Hvem tager ordet, fluebenene i Dagens program fjernes, og timeren nulstilles. Kan fortrydes.">🔄 Ny time</button>
                 <button class="b show big" id="btnBoard">📺 Vis på tavlen</button>
               </div>
             </header>
@@ -6976,12 +7011,13 @@ main a {
         <div class="sp"></div>
         <div class="seg bd-pick" id="bdPick"></div>
         <div class="bd-view">
-          <button class="icon-btn" id="bdSmaller" title="Mindre tekst">A−</button>
-          <button class="icon-btn" id="bdBigger" title="Større tekst">A+</button>
-          <button class="icon-btn" id="bdHc" title="Projektor-kontrast: stærkere farver og tydeligere tekst">🔆</button>
+          <button class="icon-btn" id="bdSmaller" title="Mindre tekst (−)" aria-label="Mindre tekst">A−</button>
+          <button class="icon-btn" id="bdBigger" title="Større tekst (+)" aria-label="Større tekst">A+</button>
+          <button class="icon-btn" id="bdHc" title="Projektor-kontrast: stærkere farver og tydeligere tekst (K)" aria-label="Projektor-kontrast">🔆</button>
         </div>
-        <button class="icon-btn" id="bdFull" title="Fuld skærm">⛶</button>
-        <button class="icon-btn" id="bdClose" title="Luk (Esc)">✕</button>
+        <button class="icon-btn" id="bdKeysBtn" title="Tastaturgenveje (?)" aria-label="Tastaturgenveje">⌨️</button>
+        <button class="icon-btn" id="bdFull" title="Fuld skærm (F)" aria-label="Fuld skærm">⛶</button>
+        <button class="icon-btn" id="bdClose" title="Luk (Esc)" aria-label="Luk tavlen">✕</button>
       </div>
       <div class="bd-grid" id="bdGrid"></div>
     </div>
@@ -7245,8 +7281,19 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.24.0";
+const KH_VERSION = "2.25.0";
 const KH_NEWS = [
+  [
+    "2.25.0",
+    "december 2026",
+    [
+      "⌨️ Genveje på tavlen: Mellemrum starter/pauser timeren, N vælger næste (elev, brain break eller grupperunde), R nulstiller timeren, ↑/↓ giver et minut mere/mindre, 1–9 sætter minutter, + og − ændrer tekststørrelsen, K er projektor-kontrast, F er fuld skærm. Tryk ? (eller ⌨️) for at se dem alle.",
+      "🔄 \"Ny time\" i I timen: ny runde i Hvem tager ordet, fluebenene i Dagens program fjernes, og timeren nulstilles – med ét klik. Kan fortrydes, og historikken til fair trækning bliver.",
+      "⎋ Esc lukker altid det øverste først: dialog, så menu, så tavlen. Dialoger får fokus, og Tab bliver i dialogen.",
+      "📰 Nyhederne fra DR og BBC hentes nu fra Klassehjælpers egen GitHub-side i stedet for gennem fremmede mellemled. Egne RSS-adresser kan derfor ikke længere vælges.",
+      "♿ Knapper med kun et ikon har fået navne til skærmlæsere.",
+    ],
+  ],
   [
     "2.24.0",
     "december 2026",
@@ -7666,16 +7713,56 @@ function toast(msg, kind = "ok", ms = 3200) {
   while ($("toast").children.length > 2) $("toast").firstChild.remove();
   setTimeout(() => d.remove(), ms);
 }
+// Dialoger: fokus flyttes ind i dialogen, Tab bliver i dialogen, og fokus kommer tilbage, når den lukkes
+let modalReturn = null;
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 function openModal(html, cls = "") {
-  $("modalCard").className = "modal-card " + cls;
-  $("modalCard").innerHTML = html;
+  const card = $("modalCard");
+  if (!$("modal").classList.contains("on")) modalReturn = document.activeElement;
+  card.className = "modal-card " + cls;
+  card.innerHTML = html;
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-modal", "true");
+  card.tabIndex = -1;
+  const h = card.querySelector("h2, h3");
+  if (h) {
+    h.id = h.id || "modalTitle";
+    card.setAttribute("aria-labelledby", h.id);
+  } else card.removeAttribute("aria-labelledby");
   $("modal").classList.add("on");
-  return $("modalCard");
+  // først et tekstfelt, ellers selve dialogen (så Enter ikke trykker på en knap ved et uheld)
+  setTimeout(() => {
+    if (!$("modal").classList.contains("on") || card.contains(document.activeElement)) return;
+    const f = card.querySelector('input[type="text"]:not([disabled]), input:not([type]):not([disabled]), textarea:not([disabled])');
+    (f || card).focus({ preventScroll: true });
+  }, 0);
+  return card;
 }
 function closeModal() {
   $("modal").classList.remove("on");
   $("modalCard").innerHTML = "";
+  const r = modalReturn;
+  modalReturn = null;
+  if (r && r.isConnected && typeof r.focus === "function") r.focus({ preventScroll: true });
 }
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !$("modal").classList.contains("on")) return;
+  const card = $("modalCard"),
+    els = [...card.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+  if (!els.length) return e.preventDefault();
+  const first = els[0],
+    last = els[els.length - 1];
+  if (!card.contains(document.activeElement)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  } else if (e.shiftKey && (document.activeElement === first || document.activeElement === card)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
 $("modal").addEventListener("mousedown", (e) => {
   if (e.target === $("modal")) closeModal();
 });
@@ -9253,7 +9340,7 @@ function renderProg(el, big) {
   });
   h += `</ol>`;
   if (!big)
-    h += `<div class="pg-add"><input type="text" id="pgNew" placeholder="Nyt punkt, fx Gruppearbejde 15"><button class="b soft" data-pg="add">➕</button></div>
+    h += `<div class="pg-add"><input type="text" id="pgNew" placeholder="Nyt punkt, fx Gruppearbejde 15"><button class="b soft" data-pg="add" title="Tilføj punktet" aria-label="Tilføj punktet">➕</button></div>
     ${total ? `<div class="small muted" style="margin-top:6px">I alt ${total} min</div>` : ""}
     <div class="pg-tpl"><span class="pg-tpl-l">📑 Skabeloner</span>${cls()
       .templates.map((t, i) => {
@@ -9411,7 +9498,7 @@ function spkHistory(daysBack = 30) {
   Object.entries(cls().days || {}).forEach(([k, D]) => {
     const diff = Math.round((now - keyDate(k)) / 864e5);
     if (diff < 0 || diff > daysBack || !D.spoke) return;
-    D.spoke.forEach((n) => {
+    [...(D.spokeOld || []), ...D.spoke].forEach((n) => {
       const o = (out[n] = out[n] || { n: 0, last: null });
       o.n++;
       if (!o.last || k > o.last) o.last = k;
@@ -9570,6 +9657,28 @@ document.addEventListener("click", (e) => {
     rerenderTimen();
   }
 });
+
+/* ================= NY TIME ================= */
+// Klar til næste time med ét klik: ny runde i Hvem tager ordet, fluebenene i Dagens program fjernes,
+// og timeren nulstilles. Historikken (fair trækning og overblik) bliver – og det kan fortrydes.
+function newLesson() {
+  const D = day(today());
+  checkpoint();
+  const had = D.spoke.length,
+    done = D.program.filter((p) => p.done).length;
+  D.spokeOld = [...(D.spokeOld || []), ...D.spoke];
+  D.spoke = [];
+  D.program.forEach((p) => delete p.done);
+  spkLast = null;
+  timerReset();
+  save();
+  rerenderTimen();
+  toast(
+    `🔄 Klar til næste time: ${[had ? "ny runde i Hvem tager ordet" : "", done ? `${done} punkt${done === 1 ? "" : "er"} i programmet er sat tilbage` : "", "timeren er nulstillet"].filter(Boolean).join(", ")}. <small>Fortryd med ↶</small>`,
+    "ok",
+  );
+}
+$("btnNewLesson").onclick = newLesson;
 
 /* ================= STØJMÅLER ================= */
 const NZ = {
@@ -9753,7 +9862,10 @@ let bdShow = ["timer", "prog"],
 const boardOpen = () => $("board").classList.contains("on");
 // Tavlens visning: tekststørrelse og projektor-kontrast huskes
 function bdView() {
-  DB.bd = Object.assign({ hc: true, z: 1 }, DB.bd || {});
+  // samme objekt hver gang (ellers går ændringer tabt)
+  if (!DB.bd) DB.bd = {};
+  if (DB.bd.hc === undefined) DB.bd.hc = true;
+  if (DB.bd.z === undefined) DB.bd.z = 1;
   return DB.bd;
 }
 function bdApply() {
@@ -9785,16 +9897,30 @@ function bdEnter() {
       .requestFullscreen()
       .catch(() => {});
 }
+let bdReturn = null;
 function openBoard(only) {
   bdCustom = false;
   if (only) bdShow = [only];
+  if (!boardOpen()) bdReturn = document.activeElement;
   $("board").classList.add("on");
+  // resten af siden kan ikke nås med Tab, mens tavlen er åben
+  document.querySelector(".app").inert = true;
+  $("board").tabIndex = -1;
+  $("board").setAttribute("role", "dialog");
+  $("board").setAttribute("aria-label", "Tavlevisning");
+  $("board").focus({ preventScroll: true });
   document.body.style.overflow = "hidden";
   bdEnter();
   renderBoard();
 }
 function closeBoard() {
+  if ($("bdKeys")) $("bdKeys").hidden = true;
   $("board").classList.remove("on", "idle");
+  document.querySelector(".app").inert = false;
+  const r = bdReturn;
+  bdReturn = null;
+  // når fuld skærm og visningen er færdige, kommer fokus tilbage til knappen, man kom fra
+  setTimeout(() => r && r.isConnected && r.focus && r.focus({ preventScroll: true }), 50);
   clearTimeout(bdIdleT);
   bdCustom = false;
   document.body.style.overflow = "";
@@ -9824,6 +9950,7 @@ setInterval(clock, 5000);
 clock();
 $("btnBoard").onclick = () => openBoard();
 $("bdClose").onclick = closeBoard;
+$("bdKeysBtn").onclick = () => bdKeysToggle();
 $("bdFull").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
@@ -9862,20 +9989,86 @@ document.addEventListener("click", (e) => {
     showTab(g.dataset.go);
   }
 });
+/* ---------- tastatur: Escape lukker det øverste lag, og tavlen har genveje ---------- */
+const BD_KEYS = [
+  ["Mellemrum", "Start / pause timeren"],
+  ["N", "Næste: ny elev i Hvem tager ordet, ny brain break eller næste grupperunde"],
+  ["R", "Nulstil timeren"],
+  ["↑ / ↓", "Et minut mere / mindre på timeren"],
+  ["1–9", "Sæt timeren til 1–9 minutter"],
+  ["+ / −", "Større / mindre tekst"],
+  ["K", "Projektor-kontrast til/fra"],
+  ["F", "Fuld skærm til/fra"],
+  ["?", "Vis / skjul genvejene"],
+  ["Esc", "Luk tavlen"],
+];
+function bdKeysToggle(show) {
+  let el = $("bdKeys");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "bdKeys";
+    el.className = "bd-keys";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", "Tastaturgenveje på tavlen");
+    el.hidden = true;
+    el.innerHTML =
+      `<h3>⌨️ Genveje på tavlen</h3><table>${BD_KEYS.map(([k, t]) => `<tr><td><kbd>${k}</kbd></td><td>${t}</td></tr>`).join("")}</table>` +
+      `<p class="small muted">Virker, når tavlen er åben, og du ikke skriver i et felt.</p>`;
+    $("board").appendChild(el);
+  }
+  el.hidden = show === undefined ? !el.hidden : !show;
+}
+const typing = (t) => t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable);
+function boardKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return false;
+  const B = $("board"),
+    k = e.key,
+    q = (sel) => B.querySelector(sel);
+  const hasTimer = !bdCustom && bdShow.includes("timer");
+  if (k === " " && !/BUTTON|A/.test(e.target.tagName)) {
+    if (hasTimer) timerToggle();
+    else {
+      const n = q('[data-spk="pick"], [data-bb="new"], [data-gbd="round"]');
+      if (!n) return false;
+      n.click();
+    }
+    return true;
+  }
+  if (k === "n" || k === "N") {
+    const n = q('[data-spk="pick"], [data-bb="new"], [data-gbd="round"], [data-cg="round"]');
+    if (n) n.click();
+    return !!n;
+  }
+  if (k === "f" || k === "F") return $("bdFull").click(), true;
+  if (k === "k" || k === "K") return $("bdHc").click(), true;
+  if (k === "+") return bdZoom(0.1), true;
+  if (k === "-") return bdZoom(-0.1), true;
+  if (k === "?" || k === "h" || k === "H") return bdKeysToggle(), true;
+  if (!hasTimer) return false;
+  if (k === "r" || k === "R") return timerReset(), true;
+  if (k === "ArrowUp") return timerAdd(60), true;
+  if (k === "ArrowDown") return timerAdd(-60), true;
+  if (/^[1-9]$/.test(k)) return timerSet(+k * 60), true;
+  return false;
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    if ($("modal").classList.contains("on")) return closeModal();
+    // det øverste lag lukkes først: dialog → åben menu → genvejsoversigt → tavle
+    if ($("modal").classList.contains("on")) return e.preventDefault(), closeModal();
+    const menu = [...document.querySelectorAll("details[open]")]
+      .filter((d) => d.classList.contains("menu") || d.querySelector(":scope > .menu-pop"))
+      .pop();
+    if (menu && !boardOpen()) {
+      menu.open = false;
+      const s = menu.querySelector("summary");
+      if (s) s.focus();
+      return e.preventDefault();
+    }
+    if ($("bdKeys") && !$("bdKeys").hidden) return bdKeysToggle(false);
     if (boardOpen()) return closeBoard();
+    return;
   }
-  if (
-    boardOpen() &&
-    e.key === " " &&
-    !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) &&
-    bdShow.includes("timer")
-  ) {
-    e.preventDefault();
-    timerToggle();
-  }
+  if (boardOpen() && boardKey(e)) e.preventDefault();
 });
 
 /* ================= VIKARSEDDEL ================= */
@@ -10463,10 +10656,10 @@ $("grpSeg").onclick = (e) => {
   renderGrupper();
 };
 function boardHtml(title, inner) {
+  const was = boardOpen();
+  openBoard(); // fokus, inert og fuld skærm som den almindelige tavle
   bdCustom = true;
-  $("board").classList.add("on");
-  document.body.style.overflow = "hidden";
-  bdEnter();
+  if (!was) document.body.style.overflow = "hidden";
   $("bdTitle").textContent = cls().name;
   $("bdPick").innerHTML = "";
   $("bdGrid").dataset.n = 1;
@@ -15316,7 +15509,7 @@ function renderOverblik() {
     S = c.students;
   if (!S.length) return (el.innerHTML = "");
   const td = {};
-  day().spoke.forEach((n) => (td[n] = (td[n] || 0) + 1));
+  [...(day().spokeOld || []), ...day().spoke].forEach((n) => (td[n] = (td[n] || 0) + 1));
   const H = typeof spkHistory === "function" ? spkHistory(30) : {};
   const RL = (c.groups && c.groups.roleLog) || {};
   const SUB = typeof dukSubHistory === "function" ? dukSubHistory() : {};
@@ -15504,14 +15697,14 @@ function privacyModal() {
       <p>Klassehjælper virker uden internet. Nogle få moduler henter noget udefra – <b>ingen af dem sender elevdata</b>:</p>
       <ul>
         <li>🌤️ <b>Vejr</b>: Open-Meteo (bynavnet, du skriver)</li>
-        <li>📰 <b>Nyheder</b>: DR/BBC – evt. via de åbne mellemled allorigins.win, corsproxy.io eller rss2json.com</li>
+        <li>📰 <b>Nyheder</b>: DR/BBC – hentet af Klassehjælpers egen GitHub-side (raw.githubusercontent.com), ikke gennem fremmede mellemled. En egen RSS-adresse hentes direkte fra siden.</li>
         <li>🗺️ <b>Forløb</b>: et offentligt Google Docs-link, hvis du selv indsætter et</li>
         <li>🆕 <b>Opdateringer</b>: tjek af nyeste version på GitHub (luketheduke94.github.io)</li>
         <li>🔗 Links, du selv klikker på (fx YouTube eller skolens ferieplan), åbner i et nyt vindue</li>
       </ul>
       <p class="small muted">Slå et modul fra under ⚙️ Indstillinger, hvis du ikke vil bruge det.</p>
       <h3>Automatisk oprydning</h3>
-      <p>Fravær og vikarbeskeder slettes efter <b>${KEEP_SHORT} dage</b>. Hvem der har haft ordet, dagens programmer og dukse-vikarer slettes efter <b>${KEEP_LONG} dage</b>. Elevsamtaler gemmer kun datoen, og den nulstilles ved en ny samtalerunde.</p>
+      <p>Fravær og vikarbeskeder slettes efter <b>${KEEP_SHORT} dage</b>. Hvem der har haft ordet, dagens programmer og dukse-vikarer slettes efter <b>${KEEP_LONG} dage</b>.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="b soft" data-pv="clean">🧽 Ryd op nu</button>
         <button class="b soft" data-pv="year">🧹 Afslut skoleåret for ${esc(cls().name)}</button>
@@ -15622,6 +15815,23 @@ if (/[?&]installer=1/.test(location.search))
   setTimeout(() => {
     if (!document.getElementById("modal").classList.contains("on")) appHelp();
   }, 1500);
+
+/* ---------- tilgængelighed: knapper med kun et ikon får et navn til skærmlæsere ---------- */
+// Navnet tages fra knappens title (fx "Vis stort på tavlen"). Kører, når siden ændrer sig.
+function a11yLabels(root = document) {
+  root.querySelectorAll("button:not([aria-label]), a.icon-btn:not([aria-label]), [role=button]:not([aria-label])").forEach((b) => {
+    const t = (b.getAttribute("title") || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+    if (!t) return;
+    // har knappen ingen bogstaver (kun ikon, pil eller tal), bruges title som navn
+    if (!/\p{L}{2,}/u.test(b.textContent)) b.setAttribute("aria-label", t);
+  });
+}
+let a11yT = 0;
+new MutationObserver(() => {
+  clearTimeout(a11yT);
+  a11yT = setTimeout(() => a11yLabels(), 150);
+}).observe(document.body, { childList: true, subtree: true });
+a11yLabels();
 
 </script>
     <script>
@@ -15825,7 +16035,7 @@ function renderDuk(el, big) {
   const many = duty.length > (big ? 3 : 6);
   h += `<div class="duk ${big ? "big" : ""} ${many ? "many" : ""}">`;
   if (!big)
-    h += `<div class="row center small" style="margin-bottom:6px"><button class="chip-btn" data-duk="prev">◀</button><b>Uge ${W.w}${dukOff.v === 0 ? " · denne uge" : ""}</b><button class="chip-btn" data-duk="next">▶</button></div>`;
+    h += `<div class="row center small" style="margin-bottom:6px"><button class="chip-btn" data-duk="prev" title="Ugen før" aria-label="Ugen før">◀</button><b>Uge ${W.w}${dukOff.v === 0 ? " · denne uge" : ""}</b><button class="chip-btn" data-duk="next" title="Næste uge" aria-label="Næste uge">▶</button></div>`;
   if (W.days) {
     // plan pr. ugedag: vælg dagen
     if (!big)
@@ -16547,8 +16757,8 @@ function renderDash() {
   host.innerHTML = vis
     .map(
       ([m, i]) => `<div class="card dmod ${m.h ? "fixh" : ""}" style="${m.h ? `height:${m.h}px` : ""}" data-mi="${i}">
-        <span class="dm-grip" title="Træk for at flytte modulet">⠿</span>
-        <span class="dm-resize" title="Træk for at ændre størrelsen · dobbeltklik for at nulstille højden"></span>
+        <span class="dm-grip" title="Træk for at flytte modulet" aria-hidden="true">⠿</span>
+        <span class="dm-resize" title="Træk for at ændre størrelsen · dobbeltklik for at nulstille højden" aria-hidden="true"></span>
         <div class="dm-tools"><span class="dm-name">${MOD_INFO[m.t].i} ${MOD_INFO[m.t].n}</span>
           <button data-dm="left" title="Flyt en kolonne til venstre">◀</button>
           <button data-dm="right" title="Flyt en kolonne til højre">▶</button>
@@ -16877,12 +17087,12 @@ const NEWS_SRC = {
   drsport: { n: "DR – sporten", u: "https://www.dr.dk/nyheder/service/feeds/sporten" },
   bbc: { n: "BBC News – top stories (engelsk)", u: "https://feeds.bbci.co.uk/news/rss.xml" },
   bbcw: { n: "BBC News – world (engelsk)", u: "https://feeds.bbci.co.uk/news/world/rss.xml" },
-  own: { n: "Egen RSS-adresse …", u: "" },
 };
 const NEWS = { busy: false, err: "", items: null, at: 0, src: "" };
 const newsUrl = () => {
   const s = dashCfg().news;
-  return s.src === "own" ? s.own || "" : NEWS_SRC[s.src] ? NEWS_SRC[s.src].u : NEWS_SRC.dr.u;
+  // egne RSS-adresser kan ikke længere hentes (de gik gennem fremmede mellemled) – så bruges DR
+  return NEWS_SRC[s.src] ? NEWS_SRC[s.src].u : NEWS_SRC.dr.u;
 };
 async function fetchWithTimeout(u, ms = 9000) {
   const ac = new AbortController();
@@ -16895,25 +17105,21 @@ async function fetchWithTimeout(u, ms = 9000) {
     clearTimeout(t);
   }
 }
-// Nyhedssider tillader sjældent, at en lokal fil henter deres feed direkte,
-// så der prøves først direkte og derefter gennem to åbne mellemled.
+// Nyhederne fra DR og BBC hentes af en lille GitHub Action på Klassehjælpers egen GitHub-side
+// (grenen "nyheder") – så går ingen forespørgsler gennem fremmede mellemled.
+const NEWS_GH = "https://raw.githubusercontent.com/luketheduke94/pladsplan/nyheder/";
 async function fetchFeed(u) {
-  const tries = [
-    (x) => x,
-    (x) => "https://api.allorigins.win/raw?url=" + encodeURIComponent(x),
-    (x) => "https://corsproxy.io/?url=" + encodeURIComponent(x),
-  ];
-  for (const f of tries) {
+  const key = Object.keys(NEWS_SRC).find((k) => NEWS_SRC[k].u === u && k !== "own");
+  if (key) {
     try {
-      const t = await fetchWithTimeout(f(u));
-      if (/<(rss|feed|rdf)/i.test(t)) return parseFeed(t);
+      const j = JSON.parse(await fetchWithTimeout(NEWS_GH + key + ".json"));
+      if (j && Array.isArray(j.items) && j.items.length) return j.items;
     } catch (e) {}
   }
-  const j = JSON.parse(
-    await fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(u)),
-  );
-  if (j.status !== "ok") throw new Error("rss2json");
-  return j.items.map((x) => ({ t: x.title, l: x.link, d: x.pubDate, s: x.description }));
+  // hvis GitHub ikke svarer: prøv direkte (virker kun, hvis nyhedssiden tillader det)
+  const t = await fetchWithTimeout(u);
+  if (/<(rss|feed|rdf)/i.test(t)) return parseFeed(t);
+  throw new Error("ikke et feed");
 }
 function parseFeed(xml) {
   const doc = new DOMParser().parseFromString(xml, "text/xml");
@@ -17014,7 +17220,7 @@ function renderNews(el, big) {
     )
       .map(([k, v]) => `<option value="${k}" ${s.src === k ? "selected" : ""}>${v.n}</option>`)
       .join("")}</select>
-      ${s.src === "own" ? `<input type="url" data-newsown placeholder="https://…/rss.xml" value="${esc(s.own || "")}" style="flex:1">` : ""}
+
       <span class="sp"></span><span class="news-at muted"></span></div>`;
   h += `<div class="news-host ${big ? "big" : ""}"></div><div class="nq-host ${big ? "big" : ""}"></div>`;
   el.innerHTML = h;

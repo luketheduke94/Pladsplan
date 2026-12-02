@@ -1,0 +1,79 @@
+# Henter nyhederne til Klassehjælper (DR og BBC) og gemmer dem som små JSON-filer i grenen "nyheder".
+# Så kan Klassehjælper hente nyhederne fra GitHub i stedet for gennem fremmede mellemled (CORS-proxies).
+name: Nyheder til Klassehjælper
+on:
+  schedule:
+    - cron: "*/20 5-17 * * 1-5"   # hvert 20. minut i skoletiden (UTC), mandag–fredag
+    - cron: "17 */3 * * *"        # ellers hver 3. time
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/nyheder.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: nyheder
+  cancel-in-progress: true
+jobs:
+  hent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hent feeds
+        shell: python
+        run: |
+          import json, os, re, html, urllib.request, xml.etree.ElementTree as ET
+          from datetime import datetime, timezone
+          FEEDS = {
+            "dr": "https://www.dr.dk/nyheder/service/feeds/senestenyt",
+            "drall": "https://www.dr.dk/nyheder/service/feeds/allenyheder",
+            "drind": "https://www.dr.dk/nyheder/service/feeds/indland",
+            "drkul": "https://www.dr.dk/nyheder/service/feeds/kultur",
+            "drsport": "https://www.dr.dk/nyheder/service/feeds/sporten",
+            "bbc": "https://feeds.bbci.co.uk/news/rss.xml",
+            "bbcw": "https://feeds.bbci.co.uk/news/world/rss.xml",
+          }
+          def txt(e, *names):
+            for n in names:
+              x = e.find(n)
+              if x is not None:
+                return (x.text or x.get("href") or "").strip()
+            return ""
+          def plain(s):
+            s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))
+            return re.sub(r"\s+", " ", html.unescape(s)).strip()[:300]
+          os.makedirs("ud", exist_ok=True)
+          ok = 0
+          for k, u in FEEDS.items():
+            try:
+              req = urllib.request.Request(u, headers={"User-Agent": "Klassehjaelper-nyheder (GitHub Actions)"})
+              root = ET.fromstring(urllib.request.urlopen(req, timeout=20).read())
+              A = "{http://www.w3.org/2005/Atom}"
+              items = root.findall(".//item") or root.findall(f".//{A}entry")
+              out = []
+              for it in items[:10]:
+                out.append({
+                  "t": plain(txt(it, "title", f"{A}title")),
+                  "l": txt(it, "link", f"{A}link"),
+                  "d": txt(it, "pubDate", f"{A}updated", f"{A}published"),
+                  "s": plain(txt(it, "description", f"{A}summary")),
+                })
+              out = [x for x in out if x["t"]]
+              if out:
+                json.dump({"src": u, "at": datetime.now(timezone.utc).isoformat(), "items": out},
+                          open(f"ud/{k}.json", "w", encoding="utf-8"), ensure_ascii=False)
+                ok += 1
+            except Exception as e:
+              print("Kunne ikke hente", k, e)
+          print(ok, "feeds hentet")
+          if not ok:
+            raise SystemExit(1)
+      - name: Gem i grenen "nyheder"
+        run: |
+          cd ud
+          git init -q -b nyheder
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Nyheder $(date -u +%F' '%H:%M)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" nyheder
