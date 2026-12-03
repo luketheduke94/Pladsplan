@@ -67,7 +67,7 @@ DB = {
   noise: { limit, sens, beep }, sound, tmPulse,   // tmPulse: gul puls de sidste 30 s af timeren
   fx: { snd, vol, mute, season, read, welcome, pick, confetti,      // ✨ (2.33, fxCfg i core.js; FX_DEF = alt fra)
         tmStyle, calm, calmVol, calmAuto,                           // 2.34: timerens stil og arbejdsro
-        eggs, wkDay, sleighY },                                     // 2.35: easter eggs (til/fra) og hvornår de sidst er vist
+        eggs, wkDay, sleighY, catDay, sumY },                       // 2.35–2.36: easter eggs (til/fra) og hvornår de sidst er vist
   ferie,                      // skolens ferieplan (uger)
   newsCache,                  // seneste nyheder (ingen elevdata)
   seenVer, since, guideDone, lastBackup, nagDay
@@ -91,7 +91,7 @@ Modul = { t: "timer"|"prog"|"speak"|"noise"|"bb"|"word"|"duk"|…, w: 3–12, h?
 | `duk` | Ugens dukse: `{ n, order, start, over, assign, img, tasks, days, vikar, dayTasks, sub, subFrom }` | Dukse |
 | `skema` | `{ kind, data }` – skemabillede | Skema |
 | `spkFair` | fair trækning til/fra | Hvem tager ordet |
-| `icon`, `color`, `welDay`, `aprDay` | Klassens ikon (kun fra `CLS_ICONS`) og farve (kun `#rrggbb`), og dagen, hvor velkomstskærmen sidst blev vist (2.33) | ✨ |
+| `icon`, `color`, `welDay`, `aprDay`, `tonDay` | Klassens ikon (kun fra `CLS_ICONS`) og farve (kun `#rrggbb`), og dagen, hvor velkomstskærmen sidst blev vist (2.33) | ✨ |
 | `qr` | `{ url, t }` – link og overskrift til QR-modulet (2.32, `js/qr.js`; kun http/https, højst 600 tegn) | QR-kode |
 | `ppId` | den tilsvarende klasse i Pladsplanlæggeren | Pladser |
 
@@ -169,9 +169,11 @@ Kan slås fra med `fx.eggs`. Ingen hurtige blink; "reducér bevægelse" springer
 - Støjmåleren under 20 % af grænsen i 60 s → "knappenål" (højst hvert 10. minut). Timeren på 3:14 → "π-tid! 🥧".
 - Fredag efter kl. 13, når tavlen lukkes → "God weekend!" (én gang om dagen, `fx.wkDay`). 1. april → navnene på tavlen bagfra i 5 s (én gang pr. klasse, `aprDay`). Sidste hverdag før juleferien (fra ferieplanen) → kane over tavlen (én gang om året, `fx.sleighY`).
 
+- 2.36: klassen omdøbes til noget med "Hogwarts" → husfarver på knapperne i 6 s og "10 point til …!". Fredag den 13. → en kat går over tavlen (`fx.catDay`). Fastelavn (fredag før til mandag efter fastelavnssøndag = påskedag − 49 dage, `easterSunday`) → en tønde på tavlen, der slås i stykker efter 5–8 klik (`cls().tonDay`). Sidste hverdag før sommerferien (fra ferieplanen) → `#board.egg-summer` (solbriller på timeren) og "God sommer!" én gang om året (`fx.sumY`).
+
 ## 6. Tests (Playwright, `/ktest`)
 
 `run_all.sh` kører alle tests og stopper med fejl, hvis én fejler. `publish.sh` kører den før hver udgivelse. Faste testfiler fra version 2.6–2.24 og det gamle format ligger i `ktest/fixtures/` (fiktive navne).
 
 
-Centrale tests: `tegg` (alle easter eggs, kontakten og reduceret bevægelse), `tstil` (timerens stilarter og arbejdsro), `tlaekker` (lyd, Stille time, årstid, ikon/farve, velkomst, lykkehjul, kort, konfetti, reduceret bevægelse), `ttvtimer`, `traekke`, `tlint` (ESLint: udefinerede navne, død kode o.l. i al kode), `tpakke1` (fejllog, puls, genfordel fraværende, QR-kode inkl. scanning, axe-core i begge temaer og på tavlen, faner på telefonen), `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
+Centrale tests: `tegg2` (Hogwarts, fredag den 13., fastelavn, sommerferie), `tegg` (alle easter eggs, kontakten og reduceret bevægelse), `tstil` (timerens stilarter og arbejdsro), `tlaekker` (lyd, Stille time, årstid, ikon/farve, velkomst, lykkehjul, kort, konfetti, reduceret bevægelse), `ttvtimer`, `traekke`, `tlint` (ESLint: udefinerede navne, død kode o.l. i al kode), `tpakke1` (fejllog, puls, genfordel fraværende, QR-kode inkl. scanning, axe-core i begge temaer og på tavlen, faner på telefonen), `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
