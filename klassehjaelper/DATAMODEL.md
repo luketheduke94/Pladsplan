@@ -35,7 +35,7 @@ Dette dokument beskriver, hvordan Klassehjælper gemmer data, og hvordan delene 
 ## 2. Sikkerhedskopi (`backupText` / `backupParse`)
 
 ```
-{ "klassehjaelper": 2, "schemaVersion": 2, "app": "2.30.0", "savedAt", "kh": { …DB… }, "pp": "…Pladsplanlæggerens JSON…" }
+{ "klassehjaelper": 2, "schemaVersion": 2, "app": "2.32.0", "savedAt", "kh": { …DB… }, "pp": "…Pladsplanlæggerens JSON…" }
 ```
 Ældre kopier: `{ "klassehjaelper": 1, "classes": [...] , … }` (uden Pladser) kan stadig læses.
 
@@ -121,19 +121,19 @@ Navnet rettes eller fjernes i: `groups.sets`, `groups.saved[].sets`, `courses[].
 
 ```
 index.html  ── scripts i denne rækkefølge (vigtig):
-  config.js → tavle-pre.js → tema.js → core.js → lager.js → idblager.js → validering.js → krypto.js → …
-  … → timen.js → moduler.js → dukse.js → grupper.js → forloeb.js → … → quiz.js → tavlevindue.js → opstart.js → start.js
+  config.js → fejllog.js → tavle-pre.js → tema.js → core.js → lager.js → idblager.js → validering.js → krypto.js → …
+  … → timen.js → moduler.js → qrkode-lib.js → qr.js → dukse.js → grupper.js → forloeb.js → … → quiz.js → tavlevindue.js → opstart.js → start.js
 ```
 
 - **Pladser** kører i en lukket `<iframe srcdoc sandbox="allow-scripts allow-downloads allow-modals">` (kun scripts, download af billede/filer og udskrift – ingen nye vinduer) (uden `allow-same-origin`, `js/pladser.js`) med den indbyggede Pladsplanlægger (`vendor/pladsplan.html`, gzip+base64 i filen). Iframen har en ukendt oprindelse ("null"): den kan ikke nå Klassehjælpers vindue, data eller browserens lager, og Klassehjælper kan ikke række ind i den. Iframen arver Klassehjælpers CSP.
   - **Start:** startdata ligger som `<script type="application/json" id="khBoot">` i iframen: `{ db, noLocal: true, tok, prefs, dark }`. `tok` er en tilfældig nøgle pr. start.
   - **Kald fra Klassehjælper** (`ppRpc` → `PPX`): `postMessage({ ch: "kh-pp", tok, id, m, a })`. Planlæggeren svarer kun på beskeder fra vinduet ovenover med den rigtige nøgle og kun for metoderne i `PP_ALLOW` (`setAbsent, setDark, setGroups, current, ensure, select, students, planSvg, seats, dump, setSchoolHolidays, rules, setStudents, rename, generate`). Svar: `{ id, r }` eller `{ id, err }`.
-  - **Hændelser fra planlæggeren** (`khPost`): `ready` og `change` (`{ dump, cur }` – Klassehjælper gemmer `dump` som `ppCache` og retter elevliste og navn), `editGroups`, `exportRules`, `pref` (kun `pp_q3d`, `pp_anim`, `pp_big3d`). Klassehjælper tager kun imod fra sin egen iframe (`e.source`) med den rigtige nøgle og tjekker indholdet (elevlister er tekst, regler er navnepar, størrelser er begrænsede).
+  - **Hændelser fra planlæggeren** (`khPost`): `ready` og `change` (`{ dump, cur }` – Klassehjælper gemmer `dump` som `ppCache` og retter elevliste og navn), `editGroups`, `exportRules`, `pref` (kun `pp_q3d`, `pp_anim`, `pp_big3d`) og `err` (fejltekst til fejlloggen, 2.32). Klassehjælper tager kun imod fra sin egen iframe (`e.source`) med den rigtige nøgle og tjekker indholdet (elevlister er tekst, regler er navnepar, størrelser er begrænsede).
   - **Pladsplanens tegning** (`planSvg`) renses i Klassehjælper (`ppSafeSvg`): kun tegne-elementer, ingen scripts, `on…`-attributter eller links ud af tegningen.
   - **Lager:** Klassehjælper gemmer altid Pladsers data – i databasen, i filen eller (uden database) i localStorage `pladsplan_web`. Planlæggeren har intet lager selv i Klassehjælper; den fælles fil (deling) er slået fra dér.
 - **Tavlevinduet** (`js/tavlevindue.js`): `#board` flyttes ind i et `about:blank`-vindue. `$()` og `qa()` leder i begge vinduer. Lyttere på `document`, der er noteret af `tavle-pre.js`, sættes også på vinduet.
 - **PDF** (`js/parse.js`): pdf.js ligger gzip-pakket i filen. Byggescriptet laver `export{…}` om til et globalt objekt, og pdf.js indsættes som et script, hvis sha256 er godkendt i CSP'en.
-- **CSP** (`build.mjs`): `script-src` består af sha256 for hvert script i filen, i Pladsplanlæggeren og i pdf.js. Byggescriptet noterer kilden til hver hash (`node build.mjs --csp` viser fordelingen: 26 i Klassehjælper, 6 i Pladsplanlæggerens iframe, 1 script, som Klassehjælper sætter ind i Pladser, 2 til pdf.js) og stopper, hvis et script mangler i CSP'en, eller der er en hash uden kilde. Iframens scripts ligger pakket og kan ikke ses i den samlede fil, men iframen arver CSP'en – derfor skal de med. Der er ingen `'unsafe-inline'` og intet `blob:`. Inline-kode i HTML (`onclick="…"`) får byggescriptet til at stoppe.
+- **CSP** (`build.mjs`): `script-src` består af sha256 for hvert script i filen, i Pladsplanlæggeren og i pdf.js. Byggescriptet noterer kilden til hver hash (`node build.mjs --csp` viser fordelingen, fx 29 i Klassehjælper (2.32), 6 i Pladsplanlæggerens iframe, 1 script, som Klassehjælper sætter ind i Pladser, 2 til pdf.js) og stopper, hvis et script mangler i CSP'en, eller der er en hash uden kilde. Iframens scripts ligger pakket og kan ikke ses i den samlede fil, men iframen arver CSP'en – derfor skal de med. Der er ingen `'unsafe-inline'` og intet `blob:`. Inline-kode i HTML (`onclick="…"`) får byggescriptet til at stoppe.
 - **Netværk** (`connect-src`): GitHub (version og nyheder via grenen `nyheder`), Open-Meteo (vejr), docs.google.com (offentligt forløbslink). `img-src`: thlang.dk (skemabilleder). Intet af det sender elevdata.
 
 ## 5a. Tilgængelighed og visning (2.31)
