@@ -6,7 +6,7 @@ Dette dokument beskriver, hvordan Klassehjælper gemmer data, og hvordan delene 
 
 | Sted | Hvad | Hvornår |
 |---|---|---|
-| IndexedDB `klassehjaelper_data`, store `d`, nøgle `<storeKey>` | `{ v, app, at, kh, pp }` – `kh` = Klassehjælpers data som JSON-tekst, `pp` = Pladsplanlæggerens data som JSON-tekst | Standard fra version 2.26 (`js/idblager.js`) |
+| IndexedDB `klassehjaelper_data`, store `d`, nøgle `<storeKey>` | `{ v, app, at, rev, kh, pp }` – `kh` = Klassehjælpers data som JSON-tekst, `pp` = Pladsplanlæggerens data som JSON-tekst | Standard fra version 2.26 (`js/idblager.js`) |
 | IndexedDB, nøgle `<storeKey>_opgradering` | Kopi af dataene fra før en migrering til en nyere `schemaVersion` (`{ at, kh, pp }`) – slettes efter 30 dage | `idbBoot` |
 | IndexedDB, nøgle `<storeKey>_foer` | Kopi af data fra før seneste indlæsning af en sikkerhedskopi (`{ at, kh, pp }`) – slettes efter 14 dage | `js/validering.js` |
 | localStorage `<storeKey>_idb` = `"1"` | Mærke: data ligger i IndexedDB | Sættes ved flytningen |
@@ -34,11 +34,24 @@ Dette dokument beskriver, hvordan Klassehjælper gemmer data, og hvordan delene 
 ## 2. Sikkerhedskopi (`backupText` / `backupParse`)
 
 ```
-{ "klassehjaelper": 2, "app": "2.27.0", "kh": { …DB… }, "pp": "…Pladsplanlæggerens JSON…" }
+{ "klassehjaelper": 2, "schemaVersion": 2, "app": "2.30.0", "savedAt", "kh": { …DB… }, "pp": "…Pladsplanlæggerens JSON…" }
 ```
 Ældre kopier: `{ "klassehjaelper": 1, "classes": [...] , … }` (uden Pladser) kan stadig læses.
 
-Al JSON fra filer og lager læses med `safeParse`, der fjerner nøglerne `__proto__`, `constructor` og `prototype`. Elevnavne, der svarer til JavaScripts indbyggede egenskaber (`isReservedName`), kan ikke bruges.
+### Sikkerhedskopi med kode (fra 2.30, `js/krypto.js`)
+Ved "Download en sikkerhedskopi" kan man vælge en kode (mindst 4 tegn) eller "Uden kode". Med kode krypteres hele kopien ovenfor (version 2-teksten):
+```
+{ "klassehjaelper": 3, "enc": "AES-256-GCM", "kdf": "PBKDF2-SHA256", "iter": 600000,
+  "salt": base64(16 byte), "iv": base64(12 byte), "app", "schemaVersion", "savedAt", "ct": base64(krypteret tekst + 16 byte tag) }
+```
+- Nøglen laves af koden med PBKDF2-SHA256 (600.000 runder) og et tilfældigt salt pr. kopi; ny IV pr. kopi; `additionalData` = `"klassehjaelper-backup-3"`. Browserens egen WebCrypto – intet sendes ud.
+- Koden og nøglen gemmes ingen steder. Glemt kode = kopien kan ikke åbnes.
+- Uden for `ct` er der ingen elevdata.
+- Indlæsning (`backupRestore` og "📂 Åbn mine data"): kuverten genkendes (`isEncrypted`), der spørges efter koden (forkert kode → spørg igen; GCM opdager også en ændret fil), og den dekrypterede tekst går gennem præcis samme vej som en almindelig kopi (`backupParse` → migrering → validering → `keepBefore` → `trialUse`). En kopi med kode bliver aldrig til datafil i "Gem på computeren" (`fileIsEncrypted`), så filen ikke overskrives ukrypteret.
+- Bagudkompatibelt: kopier uden kode (version 1 og 2) læses som før. Ældre Klassehjælper-versioner kan ikke læse kopier med kode.
+- En kort kode (fx 4 cifre) kan gættes af en, der har filen og prøver alle muligheder; en længere kode giver bedre beskyttelse. Det står i dialogen.
+
+Al JSON fra filer, lager og nettet (nyheder, vejr) læses med `safeParse`, der fjerner nøglerne `__proto__`, `constructor` og `prototype`. Som ekstra sikring går importerede objekter gennem `ownObj` (kun egne, ufarlige nøgler), før de flettes med `Object.assign` (`normalizeClass`, `dashCfg`, `DB.noise` og i Pladsplanlæggerens `normalizeClass`/`normLayout`). Elevnavne, der svarer til JavaScripts indbyggede egenskaber (`isReservedName`), kan ikke bruges.
 
 Før indlæsning køres `migrateDB`, og derefter valideres hele indholdet felt for felt efter en beskrivelse (`VDB`, `VCLASS`, `VCOURSE`, `VDAY` … i `js/validering.js`): typer, største antal og tekstlængder. Ukendte felter tillades (ældre og nyere kopier), men kendte felter skal have den rigtige type. En ugyldig fil afvises med en forklaring, og intet ændres. Ved en gyldig fil gemmes en kopi af de nuværende data (`keepBefore`), og dataene **prøvevises** (`trialUse`) i I timen, Grupper, Forløb og Elever for alle klasser, mens intet gemmes. Fejler noget, kommer de gamle data tilbage. Delte grupper fra en kollega valideres med `validateShare`.
 
@@ -117,7 +130,7 @@ index.html  ── scripts i denne rækkefølge (vigtig):
   - **Lager:** Klassehjælper gemmer altid Pladsers data – i databasen, i filen eller (uden database) i localStorage `pladsplan_web`. Planlæggeren har intet lager selv i Klassehjælper; den fælles fil (deling) er slået fra dér.
 - **Tavlevinduet** (`js/tavlevindue.js`): `#board` flyttes ind i et `about:blank`-vindue. `$()` og `qa()` leder i begge vinduer. Lyttere på `document`, der er noteret af `tavle-pre.js`, sættes også på vinduet.
 - **PDF** (`js/parse.js`): pdf.js ligger gzip-pakket i filen. Byggescriptet laver `export{…}` om til et globalt objekt, og pdf.js indsættes som et script, hvis sha256 er godkendt i CSP'en.
-- **CSP** (`build.mjs`): `script-src` består af sha256 for hvert script i filen, i Pladsplanlæggeren og i pdf.js. Der er ingen `'unsafe-inline'` og intet `blob:`. Inline-kode i HTML (`onclick="…"`) får byggescriptet til at stoppe.
+- **CSP** (`build.mjs`): `script-src` består af sha256 for hvert script i filen, i Pladsplanlæggeren og i pdf.js. Byggescriptet noterer kilden til hver hash (`node build.mjs --csp` viser fordelingen: 26 i Klassehjælper, 6 i Pladsplanlæggerens iframe, 1 script, som Klassehjælper sætter ind i Pladser, 2 til pdf.js) og stopper, hvis et script mangler i CSP'en, eller der er en hash uden kilde. Iframens scripts ligger pakket og kan ikke ses i den samlede fil, men iframen arver CSP'en – derfor skal de med. Der er ingen `'unsafe-inline'` og intet `blob:`. Inline-kode i HTML (`onclick="…"`) får byggescriptet til at stoppe.
 - **Netværk** (`connect-src`): GitHub (version og nyheder via grenen `nyheder`), Open-Meteo (vejr), docs.google.com (offentligt forløbslink). `img-src`: thlang.dk (skemabilleder). Intet af det sender elevdata.
 
 ## 6. Tests (Playwright, `/ktest`)
@@ -125,4 +138,4 @@ index.html  ── scripts i denne rækkefølge (vigtig):
 `run_all.sh` kører alle tests og stopper med fejl, hvis én fejler. `publish.sh` kører den før hver udgivelse. Faste testfiler fra version 2.6–2.24 og det gamle format ligger i `ktest/fixtures/` (fiktive navne).
 
 
-Centrale tests: `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
+Centrale tests: `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.

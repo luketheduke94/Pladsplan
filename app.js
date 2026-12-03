@@ -53,6 +53,14 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const safeParse = (txt) => JSON.parse(txt, (k, v) => (BAD_KEYS.has(k) ? undefined : v));
 const isReservedName = (n) => typeof n !== "string" || n in Object.prototype || BAD_KEYS.has(n);
+// Kopi af et importeret objekt med kun egne, ufarlige nøgler – bruges før Object.assign,
+// så "__proto__" o.l. aldrig kan sætte en prototype (ekstra sikring oven på safeParse)
+const ownObj = (o) => {
+  const r = {};
+  if (!o || typeof o !== "object" || Array.isArray(o)) return r;
+  for (const k of Object.keys(o)) if (!BAD_KEYS.has(k)) r[k] = o[k];
+  return r;
+};
 
 // ================= data =================
 function presetLayout() {
@@ -114,14 +122,14 @@ function exampleClass() {
   return c;
 }
 function normLayout(L) {
-  L = Object.assign(presetLayout(), L || {});
+  L = Object.assign(presetLayout(), ownObj(L));
   L.cells = L.cells.map((r) => r.map((v) => (v === true ? "u" : v || 0)));
   return L;
 }
 function normalizeClass(c) {
   const hadRooms = Array.isArray(c.rooms) && c.rooms.length > 0;
-  c = Object.assign(emptyClass(c.className), c);
-  c.rules = Object.assign(emptyClass().rules, c.rules || {});
+  c = Object.assign(emptyClass(c.className), ownObj(c));
+  c.rules = Object.assign(emptyClass().rules, ownObj(c.rules));
   c.students = (Array.isArray(c.students) ? c.students : []).filter((n) => !isReservedName(n));
   if (!hadRooms) {
     c.rooms = [{ name: "Klasselokale", layout: c.layout, plan: c.plan }];
