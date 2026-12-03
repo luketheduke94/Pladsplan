@@ -133,9 +133,18 @@ index.html  ── scripts i denne rækkefølge (vigtig):
 - **CSP** (`build.mjs`): `script-src` består af sha256 for hvert script i filen, i Pladsplanlæggeren og i pdf.js. Byggescriptet noterer kilden til hver hash (`node build.mjs --csp` viser fordelingen: 26 i Klassehjælper, 6 i Pladsplanlæggerens iframe, 1 script, som Klassehjælper sætter ind i Pladser, 2 til pdf.js) og stopper, hvis et script mangler i CSP'en, eller der er en hash uden kilde. Iframens scripts ligger pakket og kan ikke ses i den samlede fil, men iframen arver CSP'en – derfor skal de med. Der er ingen `'unsafe-inline'` og intet `blob:`. Inline-kode i HTML (`onclick="…"`) får byggescriptet til at stoppe.
 - **Netværk** (`connect-src`): GitHub (version og nyheder via grenen `nyheder`), Open-Meteo (vejr), docs.google.com (offentligt forløbslink). `img-src`: thlang.dk (skemabilleder). Intet af det sender elevdata.
 
+## 5a. Tilgængelighed og visning (2.31)
+- **Faner:** `#tabs` får `role="tablist"`, knapperne `role="tab"` med `aria-selected`/`aria-controls`, og sektionerne `role="tabpanel"` (sættes af `tabsA11y` i `core.js`, så HTML og udseende er uændret). Kun den valgte fane kan nås med Tab; piletaster, Home og End skifter fane (skjulte faner springes over).
+- **Kontrast:** `--muted` i lyst tema er `#6b6580` (mindst 4,7:1 på alle baggrunde, før 3,2:1). Mørkt tema var allerede over 5:1.
+- **Reducér bevægelse:** `@media (prefers-reduced-motion: reduce)` sidst i `theme.css` og i Pladsplanlæggerens CSS. Pladsers 3D-/2D-animation (`pp_anim`) starter slået fra, hvis man ikke selv har valgt.
+- **Ingen `backdrop-filter`** bag dialoger og trækningen (tung på svage computere) – baggrunden er lidt mørkere i stedet.
+- **Vågen skærm:** `bdKeepAwake` (`timen.js`) beder om Screen Wake Lock, når tavlen eller tavlevinduet er åbent, henter den igen, når vinduet vises, og slipper den ved lukning.
+- **Støjmåleren:** `role="group"` med `aria-label` ("Støjmåler: …"); tegningen er `aria-hidden`.
+- Markering af tekst er kun slået fra under træk (I timen) og i Lokale-gitteret, hvor man maler felter (der står ingen navne).
+
 ## 6. Tests (Playwright, `/ktest`)
 
 `run_all.sh` kører alle tests og stopper med fejl, hvis én fejler. `publish.sh` kører den før hver udgivelse. Faste testfiler fra version 2.6–2.24 og det gamle format ligger i `ktest/fixtures/` (fiktive navne).
 
 
-Centrale tests: `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
+Centrale tests: `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.

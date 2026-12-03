@@ -5565,7 +5565,9 @@ function animStep(me, now) {
 }
 let anim3dOn = true;
 try {
-  anim3dOn = LS.getItem("pp_anim") !== "0";
+  // "Reducér bevægelse" på computeren: animationerne starter slået fra (kan slås til med 🎬)
+  const reduceMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  anim3dOn = LS.getItem("pp_anim") == null ? !reduceMotion : LS.getItem("pp_anim") !== "0";
 } catch (e) {}
 function show3d(wk) {
   if (typeof THREE === "undefined" || !webglOk()) {

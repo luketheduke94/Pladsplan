@@ -19,7 +19,7 @@
   --card: #ffffff;
   --ink: #272340;
   --ink2: #4c4766;
-  --muted: #8a85a3;
+  --muted: #6b6580;
   --line: #ebe7f6;
   --line2: #ddd7ef;
   --c: #7c5cff;
@@ -1171,8 +1171,8 @@ table.list th {
 #rnd {
   position: fixed;
   inset: 0;
-  background: rgba(39, 35, 64, 0.35);
-  backdrop-filter: blur(4px);
+  /* ingen sløring (backdrop-filter) – den er tung på svage skolecomputere; lidt mørkere i stedet */
+  background: rgba(39, 35, 64, 0.45);
   z-index: 55;
   display: none;
   align-items: center;
@@ -1452,10 +1452,6 @@ table.list th {
 .dock-btn:hover,
 .seg.vertical button:hover {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent);
-}
-#mFurn.on > summary {
-  background: var(--fill, var(--c));
-  color: #fff;
 }
 .menu-pop.side {
   left: calc(100% + 10px);
@@ -2131,6 +2127,21 @@ html.embed #btnShNew,
 html.embed #btnShOpen,
 html.embed #btnShOff {
   display: none !important;
+}
+
+/* Computeren er sat til "reducér bevægelse": animationer og overgange slås (næsten) fra.
+   Pladsernes 3D-/2D-animation starter også slået fra (app.js). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 </style>
@@ -9579,7 +9590,9 @@ function animStep(me, now) {
 }
 let anim3dOn = true;
 try {
-  anim3dOn = LS.getItem("pp_anim") !== "0";
+  // "Reducér bevægelse" på computeren: animationerne starter slået fra (kan slås til med 🎬)
+  const reduceMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  anim3dOn = LS.getItem("pp_anim") == null ? !reduceMotion : LS.getItem("pp_anim") !== "0";
 } catch (e) {}
 function show3d(wk) {
   if (typeof THREE === "undefined" || !webglOk()) {
