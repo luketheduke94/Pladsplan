@@ -118,7 +118,7 @@ Navnet rettes eller fjernes i: `groups.sets`, `groups.saved[].sets`, `courses[].
 
 ```
 index.html  ── scripts i denne rækkefølge (vigtig):
-  config.js → tavle-pre.js → tema.js → core.js → lager.js → idblager.js → validering.js → …
+  config.js → tavle-pre.js → tema.js → core.js → lager.js → idblager.js → validering.js → krypto.js → …
   … → timen.js → moduler.js → dukse.js → grupper.js → forloeb.js → … → quiz.js → tavlevindue.js → opstart.js → start.js
 ```
 
