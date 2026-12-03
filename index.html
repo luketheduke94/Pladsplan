@@ -4259,9 +4259,9 @@ function persist() {
   persistLocal();
   if (typeof shDirty === "function") shDirty();
   // Når planlæggeren ligger inde i Klassehjælper, får Klassehjælper besked om ændringer.
-  if (window.PP && PP.onChange)
+  if (window.PP && window.PP.onChange)
     try {
-      PP.onChange();
+      window.PP.onChange();
     } catch (e) {}
 }
 const roomName = () => (C.rooms[C.room] && C.rooms[C.room].name) || "";
@@ -8805,19 +8805,6 @@ function namesFromRows(rows) {
   }
   full = full.filter((x) => x[0]);
   return shortNames(full.map((x) => (x[0] + " " + (x[1] || "")).trim())).names;
-  const firsts = full.map((x) => x[0].trim().split(/\s+/)[0]);
-  const cnt = {};
-  firsts.forEach((f) => (cnt[f.toLowerCase()] = (cnt[f.toLowerCase()] || 0) + 1));
-  const out = full.map((x, i) =>
-    cnt[firsts[i].toLowerCase()] > 1 && x[1]
-      ? firsts[i] + " " + x[1].trim()[0].toUpperCase()
-      : firsts[i],
-  );
-  const seen = {};
-  return out.map((n) => {
-    seen[n] = (seen[n] || 0) + 1;
-    return seen[n] > 1 ? n + " " + seen[n] : n;
-  });
 }
 $("fileNames").onchange = async (e) => {
   const f = e.target.files[0];
@@ -10429,6 +10416,15 @@ function khPost(ev, data) {
   } catch (e) {}
 }
 if (EMBED && KH_TOK) {
+  // fejl i Pladser noteres i Klassehjælpers fejllog (kun teknisk tekst)
+  window.addEventListener("error", (e) => {
+    const er = e.error || {};
+    if (e.message || er.message) khPost("err", { m: String(er.message || e.message).slice(0, 300), s: String(er.stack || "").slice(0, 700) });
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e.reason || {};
+    khPost("err", { m: String(r.message || r).slice(0, 300), s: String(r.stack || "").slice(0, 700) });
+  });
   window.addEventListener("message", async (e) => {
     const d = e.data;
     if (e.source !== window.parent || !d || d.ch !== "kh-pp" || d.tok !== KH_TOK || typeof d.m !== "string") return;

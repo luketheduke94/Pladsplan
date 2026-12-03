@@ -15,6 +15,7 @@ Dette dokument beskriver, hvordan Klassehjælper gemmer data, og hvordan delene 
 | localStorage `pladsplan_web` | Pladsplanlæggerens data – gemt af Klassehjælper, når IndexedDB ikke virker (og i den selvstændige Pladsplanlægger) | Tilbagefald |
 | En fil, brugeren vælger (File System Access) | `{ klassehjaelper: 2, app, kh, pp }` – samme som en sikkerhedskopi. databasen `klassehjaelper_fil` husker, hvilken fil der er valgt | "Gem på computeren" (`js/lager.js`). Så ligger intet i browserens lager |
 | localStorage `kh_theme`, `pp_q3d`, `pp_anim`, `pp_big3d` | Små visningsvalg (tema, 3D) – ingen elevdata | Altid |
+| localStorage `kh_fejllog` | Fejllog (`js/fejllog.js`): `[{ at, m, s, w, v, tab, n }]` – kun teknisk tekst (besked, kodested uden filstier, version, fane). Højst 30, slettes efter 14 dage og ved "Slet alle mine data" | Fra 2.32 |
 
 `storeKey` kommer fra `config.js` (`klassehjaelper_demo` i demoudgaven).
 
@@ -63,7 +64,7 @@ DB = {
   classes: [Klasse],
   dash: { mods: [Modul], news, bbJul, bbKind, … },   // I timen
   bd: { hc, z },              // tavlens kontrast og tekststørrelse
-  noise: { limit, sens, beep }, sound,
+  noise: { limit, sens, beep }, sound, tmPulse,   // tmPulse: gul puls de sidste 30 s af timeren
   ferie,                      // skolens ferieplan (uger)
   newsCache,                  // seneste nyheder (ingen elevdata)
   seenVer, since, guideDone, lastBackup, nagDay
@@ -87,9 +88,11 @@ Modul = { t: "timer"|"prog"|"speak"|"noise"|"bb"|"word"|"duk"|…, w: 3–12, h?
 | `duk` | Ugens dukse: `{ n, order, start, over, assign, img, tasks, days, vikar, dayTasks, sub, subFrom }` | Dukse |
 | `skema` | `{ kind, data }` – skemabillede | Skema |
 | `spkFair` | fair trækning til/fra | Hvem tager ordet |
+| `qr` | `{ url, t }` – link og overskrift til QR-modulet (2.32, `js/qr.js`; kun http/https, højst 600 tegn) | QR-kode |
 | `ppId` | den tilsvarende klasse i Pladsplanlæggeren | Pladser |
 
-**Dag** = `{ program: [{ t, min, done? }], spoke: [navne], spokeOld: [navne], absent: [navne], exits, vikar?, … }`
+**Dag** = `{ program: [{ t, min, done? }], spoke: [navne], spokeOld: [navne], absent: [navne], exits, vikar?, regroup?, … }`
+`regroup` (2.32) = de faste grupper som tekst (`groupsSig`), når "Genfordel fraværende" er slået til den dag. Fordelingen beregnes hver gang (`regroupCalc`): en elev, der står alene, kommer i den gruppe med færrest til stede (mindst 2), som ikke bryder "må ikke være sammen". Ændres grupperne, gælder den ikke længere. De faste grupper ændres aldrig. Vises i Grupper og på tavlen (`groupsShown`).
 `day()` returnerer altid det samme objekt og udfylder manglende lister.
 
 **Forløb** = `{ id, title, color, hold, fag, year?, start, end, items: [Punkt], groups?: { sets, round, lastItem }, fm, about, matLinks, source, … }`
@@ -142,9 +145,14 @@ index.html  ── scripts i denne rækkefølge (vigtig):
 - **Støjmåleren:** `role="group"` med `aria-label` ("Støjmåler: …"); tegningen er `aria-hidden`.
 - Markering af tekst er kun slået fra under træk (I timen) og i Lokale-gitteret, hvor man maler felter (der står ingen navne).
 
+## 5b. Fejllog, QR-kode og touch (2.32)
+- **Fejllog** (`js/fejllog.js`, indlæses lige efter `config.js`): `window` `error` og `unhandledrejection` → `khLog`. Fejl i Pladser sendes over broen som hændelsen `err` (kun tekst, begrænset længde). Én besked pr. gang appen er åben. Vises, kopieres og ryddes under ⚙️ → 🐞 Fejllog.
+- **QR-kode:** `js/qrkode-lib.js` er qrcode-generator 2.0.4 (MIT, Kazuhiko Arase), uændret. `qrSvg` tegner koden som SVG (fejlretning M, UTF-8, stille zone på 4).
+- **Touch:** `@media (hover: none), (pointer: coarse)` viser modulernes håndtag svagt hele tiden. Fanerne på telefonen får en blød kant (`more-l`/`more-r`), hvor der er flere faner.
+
 ## 6. Tests (Playwright, `/ktest`)
 
 `run_all.sh` kører alle tests og stopper med fejl, hvis én fejler. `publish.sh` kører den før hver udgivelse. Faste testfiler fra version 2.6–2.24 og det gamle format ligger i `ktest/fixtures/` (fiktive navne).
 
 
-Centrale tests: `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
+Centrale tests: `tlint` (ESLint: udefinerede navne, død kode o.l. i al kode), `tpakke1` (fejllog, puls, genfordel fraværende, QR-kode inkl. scanning, axe-core i begge temaer og på tavlen, faner på telefonen), `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
