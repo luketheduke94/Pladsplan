@@ -1342,6 +1342,39 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape") selAction("none");
 });
+// ----- fjern en række/kolonne (−) -----
+$("gridBox").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-del]");
+  if (!b) return;
+  const L = C.layout,
+    k = +b.dataset.k;
+  const row = b.dataset.del === "r";
+  if (row ? L.rows <= 1 : L.cols <= 1)
+    return toast(row ? "Lokalet skal have mindst én række." : "Lokalet skal have mindst én kolonne.", "bad");
+  const cells = row ? L.cells[k] || [] : L.cells.map((r) => r[k]);
+  const nSeat = cells.filter((v) => isSeat(v)).length,
+    nFurn = cells.filter((v) => isFurn(v)).length;
+  checkpoint();
+  if (row) {
+    L.cells.splice(k, 1);
+    L.rows--;
+  } else {
+    L.cells.forEach((r) => r.splice(k, 1));
+    L.cols--;
+  }
+  // markeringen flytter med eller forsvinder, hvis den lå i det fjernede
+  if (gsel) {
+    const a = row ? "r0" : "c0",
+      z = row ? "r1" : "c1";
+    if (gsel[a] <= k && gsel[z] >= k) gsel = null;
+    else if (gsel[a] > k) (gsel[a]--, gsel[z]--);
+  }
+  layoutChanged();
+  toast(
+    `${row ? "Rækken" : "Kolonnen"} er fjernet${nSeat || nFurn ? ` (${[nSeat ? nSeat + (nSeat === 1 ? " plads" : " pladser") : "", nFurn ? nFurn + " inventar" : ""].filter(Boolean).join(" og ")})` : ""}. Tryk ↶ Fortryd for at få den tilbage.`,
+    "info",
+  );
+});
 // ----- indsæt række/kolonne -----
 $("gridBox").addEventListener("click", (e) => {
   const b = e.target.closest("[data-ins]");
@@ -1390,6 +1423,11 @@ function renderGrid() {
     ins += `<button class="ins" data-ins="c" data-k="${k}" style="left:${k * 33 - 9}px;top:-17px" title="Indsæt en kolonne her">+</button>`;
   for (let k = 0; k <= L.rows; k++)
     ins += `<button class="ins" data-ins="r" data-k="${k}" style="top:${k * 33 - 9}px;left:-18px" title="Indsæt en række her">+</button>`;
+  // − fjerner en række (til højre for rækken) eller en kolonne (under kolonnen)
+  for (let r = 0; r < L.rows; r++)
+    ins += `<button class="ins del" data-del="r" data-k="${r}" style="top:${r * 33 + 7}px;left:${W + 5}px" title="Fjern række ${r + 1}" aria-label="Fjern række ${r + 1}">−</button>`;
+  for (let c = 0; c < L.cols; c++)
+    ins += `<button class="ins del" data-del="c" data-k="${c}" style="left:${c * 33 + 7}px;top:${H + 5}px" title="Fjern kolonne ${c + 1}" aria-label="Fjern kolonne ${c + 1}">−</button>`;
   const grid = `<div class="gwrap"><div id="grid" class="grid" style="grid-template-columns:repeat(${L.cols},30px)">${cells}</div>${ins}</div>`;
   let h;
   if (L.board === "top") h = bar + grid;

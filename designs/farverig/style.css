@@ -780,6 +780,19 @@ details.tip p {
 .ins:hover {
   opacity: 1 !important;
 }
+/* − fjerner en række eller kolonne */
+.ins.del {
+  background: #d64545;
+}
+.gwrap {
+  padding: 0 22px 22px 0;
+}
+/* touchskærme har ingen "hover": vis + og − svagt hele tiden */
+@media (hover: none), (pointer: coarse) {
+  .ins {
+    opacity: 0.45;
+  }
+}
 .boardbar {
   background: #2f3b52;
   color: #fff;
