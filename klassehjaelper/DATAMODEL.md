@@ -66,7 +66,8 @@ DB = {
   bd: { hc, z },              // tavlens kontrast og tekststørrelse
   noise: { limit, sens, beep }, sound, tmPulse,   // tmPulse: gul puls de sidste 30 s af timeren
   fx: { snd, vol, mute, season, read, welcome, pick, confetti,      // ✨ (2.33, fxCfg i core.js; FX_DEF = alt fra)
-        tmStyle, calm, calmVol, calmAuto },                         // 2.34: timerens stil og arbejdsro
+        tmStyle, calm, calmVol, calmAuto,                           // 2.34: timerens stil og arbejdsro
+        eggs, wkDay, sleighY },                                     // 2.35: easter eggs (til/fra) og hvornår de sidst er vist
   ferie,                      // skolens ferieplan (uger)
   newsCache,                  // seneste nyheder (ingen elevdata)
   seenVer, since, guideDone, lastBackup, nagDay
@@ -90,7 +91,7 @@ Modul = { t: "timer"|"prog"|"speak"|"noise"|"bb"|"word"|"duk"|…, w: 3–12, h?
 | `duk` | Ugens dukse: `{ n, order, start, over, assign, img, tasks, days, vikar, dayTasks, sub, subFrom }` | Dukse |
 | `skema` | `{ kind, data }` – skemabillede | Skema |
 | `spkFair` | fair trækning til/fra | Hvem tager ordet |
-| `icon`, `color`, `welDay` | Klassens ikon (kun fra `CLS_ICONS`) og farve (kun `#rrggbb`), og dagen, hvor velkomstskærmen sidst blev vist (2.33) | ✨ |
+| `icon`, `color`, `welDay`, `aprDay` | Klassens ikon (kun fra `CLS_ICONS`) og farve (kun `#rrggbb`), og dagen, hvor velkomstskærmen sidst blev vist (2.33) | ✨ |
 | `qr` | `{ url, t }` – link og overskrift til QR-modulet (2.32, `js/qr.js`; kun http/https, højst 600 tegn) | QR-kode |
 | `ppId` | den tilsvarende klasse i Pladsplanlæggeren | Pladser |
 
@@ -125,7 +126,7 @@ Navnet rettes eller fjernes i: `groups.sets`, `groups.saved[].sets`, `courses[].
 ```
 index.html  ── scripts i denne rækkefølge (vigtig):
   config.js → fejllog.js → tavle-pre.js → tema.js → core.js → lager.js → idblager.js → validering.js → krypto.js → …
-  … → timen.js → moduler.js → qrkode-lib.js → qr.js → laekkert.js → dukse.js → grupper.js → forloeb.js → … → quiz.js → tavlevindue.js → opstart.js → start.js
+  … → timen.js → moduler.js → qrkode-lib.js → qr.js → laekkert.js → paaskeaeg.js → dukse.js → grupper.js → forloeb.js → … → quiz.js → tavlevindue.js → opstart.js → start.js
 ```
 
 - **Pladser** kører i en lukket `<iframe srcdoc sandbox="allow-scripts allow-downloads allow-modals">` (kun scripts, download af billede/filer og udskrift – ingen nye vinduer) (uden `allow-same-origin`, `js/pladser.js`) med den indbyggede Pladsplanlægger (`vendor/pladsplan.html`, gzip+base64 i filen). Iframen har en ukendt oprindelse ("null"): den kan ikke nå Klassehjælpers vindue, data eller browserens lager, og Klassehjælper kan ikke række ind i den. Iframen arver Klassehjælpers CSP.
@@ -161,9 +162,16 @@ index.html  ── scripts i denne rækkefølge (vigtig):
 - **Timerens stil (2.34):** `TM_ART` i `timen.js` (timeglas, raket, lys) tegner en SVG i stedet for ringen; `timerPaint` kalder stilens `paint(t, p, run)` med andelen af tiden tilbage. Unikke `clipPath`-id'er (`TM_ARTN`), når timeren vises flere steder.
 - **Arbejdsro (2.34):** modulet `calm` i `laekkert.js`. Regn (pink støj + dråber), bølger (brun støj med langsomme dønninger) og brun støj bages ind i en stereo-buffer, der spiller i ring (`loopEnd` før en blød overgang – ingen klik) – så lyden ikke afhænger af timere og ikke går i stå i et skjult vindue. Egen lydstyrke (`fx.calmVol`), Stille time tier, og `calmAuto` starter/stopper lyden med en nedtælling.
 
+## 5d. Easter eggs (2.35, `js/paaskeaeg.js`)
+Kan slås fra med `fx.eggs`. Ingen hurtige blink; "reducér bevægelse" springer animationerne over.
+- Konami-koden på tavlen → `#board.egg-arcade` i 20 s. 7 klik på `.logo-mark` → skoleting drysser ned (`eggRain`). 5 klik på `#btnWhatsNew`/`.wn-h` → rulletekster (`eggCredits`, ingen navne på personer eller AI).
+- Lykkehjulet: 1/500 et ekstra felt "🦄 Læreren!", som hjulet lander på først (`spkWheel`, `window.__eggForce` i test).
+- Støjmåleren under 20 % af grænsen i 60 s → "knappenål" (højst hvert 10. minut). Timeren på 3:14 → "π-tid! 🥧".
+- Fredag efter kl. 13, når tavlen lukkes → "God weekend!" (én gang om dagen, `fx.wkDay`). 1. april → navnene på tavlen bagfra i 5 s (én gang pr. klasse, `aprDay`). Sidste hverdag før juleferien (fra ferieplanen) → kane over tavlen (én gang om året, `fx.sleighY`).
+
 ## 6. Tests (Playwright, `/ktest`)
 
 `run_all.sh` kører alle tests og stopper med fejl, hvis én fejler. `publish.sh` kører den før hver udgivelse. Faste testfiler fra version 2.6–2.24 og det gamle format ligger i `ktest/fixtures/` (fiktive navne).
 
 
-Centrale tests: `tstil` (timerens stilarter og arbejdsro), `tlaekker` (lyd, Stille time, årstid, ikon/farve, velkomst, lykkehjul, kort, konfetti, reduceret bevægelse), `ttvtimer`, `traekke`, `tlint` (ESLint: udefinerede navne, død kode o.l. i al kode), `tpakke1` (fejllog, puls, genfordel fraværende, QR-kode inkl. scanning, axe-core i begge temaer og på tavlen, faner på telefonen), `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
+Centrale tests: `tegg` (alle easter eggs, kontakten og reduceret bevægelse), `tstil` (timerens stilarter og arbejdsro), `tlaekker` (lyd, Stille time, årstid, ikon/farve, velkomst, lykkehjul, kort, konfetti, reduceret bevægelse), `ttvtimer`, `traekke`, `tlint` (ESLint: udefinerede navne, død kode o.l. i al kode), `tpakke1` (fejllog, puls, genfordel fraværende, QR-kode inkl. scanning, axe-core i begge temaer og på tavlen, faner på telefonen), `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
