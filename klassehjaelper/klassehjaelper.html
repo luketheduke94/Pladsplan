@@ -6599,12 +6599,14 @@ body.tv-open .tv-only {
 .qr-big {
   display: grid;
   place-items: center;
-  gap: 2vh;
+  align-content: center;
+  gap: 1.5vh;
   height: 100%;
   text-align: center;
 }
 .qr-big .qr-svg {
-  height: min(62vh, 80vw);
+  /* plads til overskrift og link under koden, også uden fuld skærm */
+  height: min(48vh, 70vw);
   width: auto;
   max-width: 100%;
   border-radius: 12px;
