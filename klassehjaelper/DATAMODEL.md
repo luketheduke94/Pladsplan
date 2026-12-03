@@ -65,7 +65,8 @@ DB = {
   dash: { mods: [Modul], news, bbJul, bbKind, … },   // I timen
   bd: { hc, z },              // tavlens kontrast og tekststørrelse
   noise: { limit, sens, beep }, sound, tmPulse,   // tmPulse: gul puls de sidste 30 s af timeren
-  fx: { snd, vol, mute, season, read, welcome, pick, confetti },   // ✨ (2.33, fxCfg i core.js; FX_DEF = alt fra)
+  fx: { snd, vol, mute, season, read, welcome, pick, confetti,      // ✨ (2.33, fxCfg i core.js; FX_DEF = alt fra)
+        tmStyle, calm, calmVol, calmAuto },                         // 2.34: timerens stil og arbejdsro
   ferie,                      // skolens ferieplan (uger)
   newsCache,                  // seneste nyheder (ingen elevdata)
   seenVer, since, guideDone, lastBackup, nagDay
@@ -157,9 +158,12 @@ index.html  ── scripts i denne rækkefølge (vigtig):
 - Tavlen: `fxBoard()` (kaldes fra `renderBoard`) sætter `#board.readable` og en årstidskant `.bd-season` (automatisk efter måned eller valgt). `fxWelcome()` viser velkomstskærmen i tavlens dokument før kl. 12, én gang pr. klasse pr. dag (`cls().welDay`), med vejret kun hvis det allerede er hentet.
 - Trækning: `spkPick` kalder `spkCard`/`spkWheel` eller trækker med det samme (`fx.pick`). `confetti()` ved timerens slutning og nye grupper. Med "reducér bevægelse" springes hjul, kort og konfetti over.
 
+- **Timerens stil (2.34):** `TM_ART` i `timen.js` (timeglas, raket, lys) tegner en SVG i stedet for ringen; `timerPaint` kalder stilens `paint(t, p, run)` med andelen af tiden tilbage. Unikke `clipPath`-id'er (`TM_ARTN`), når timeren vises flere steder.
+- **Arbejdsro (2.34):** modulet `calm` i `laekkert.js`. Regn (pink støj + dråber), bølger (brun støj med langsomme dønninger) og brun støj bages ind i en stereo-buffer, der spiller i ring (`loopEnd` før en blød overgang – ingen klik) – så lyden ikke afhænger af timere og ikke går i stå i et skjult vindue. Egen lydstyrke (`fx.calmVol`), Stille time tier, og `calmAuto` starter/stopper lyden med en nedtælling.
+
 ## 6. Tests (Playwright, `/ktest`)
 
 `run_all.sh` kører alle tests og stopper med fejl, hvis én fejler. `publish.sh` kører den før hver udgivelse. Faste testfiler fra version 2.6–2.24 og det gamle format ligger i `ktest/fixtures/` (fiktive navne).
 
 
-Centrale tests: `tlaekker` (lyd, Stille time, årstid, ikon/farve, velkomst, lykkehjul, kort, konfetti, reduceret bevægelse), `ttvtimer`, `traekke`, `tlint` (ESLint: udefinerede navne, død kode o.l. i al kode), `tpakke1` (fejllog, puls, genfordel fraværende, QR-kode inkl. scanning, axe-core i begge temaer og på tavlen, faner på telefonen), `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
+Centrale tests: `tstil` (timerens stilarter og arbejdsro), `tlaekker` (lyd, Stille time, årstid, ikon/farve, velkomst, lykkehjul, kort, konfetti, reduceret bevægelse), `ttvtimer`, `traekke`, `tlint` (ESLint: udefinerede navne, død kode o.l. i al kode), `tpakke1` (fejllog, puls, genfordel fraværende, QR-kode inkl. scanning, axe-core i begge temaer og på tavlen, faner på telefonen), `ta11y` (faner, kontrast, reduceret bevægelse, vågen skærm, støjmåler), `tkrypt` (kopi med kode: kryptering, forkert kode, ændret fil, fortryd, gamle kopier, Åbn mine data, `ownObj`), `tfixtures` (alle gamle versioner kan indlæses), `tfuzz` (150 ødelagte kopier), `tschema` (migrering, nyere data, oprydning af roller), `tstore2` (to vinduer, nødkopi, nye forsøg, læsefejl), `tsandbox` (lukket iframe, bro, falske beskeder, rensning af tegning), `tidb` (lager og flytning), `tstab` (tilbagefald, fuldt lager, afbrudt skrivning, slet og omdøb elever), `trestore` (validering og fortryd), `tcsp` (streng CSP og negativ kontrol), `txss` (escaping overalt), `ttv` (tavlevindue), `tgode` (genveje, fokus, Ny time), `tfile`/`tfile3` (fil-tilstand), `tapp` (PWA), `tlaerer` (lærertyper) samt modulernes egne tests.
