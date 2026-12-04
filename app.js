@@ -6374,14 +6374,8 @@ window.PP = {
     const c = ppFind(id);
     if (!c) return null;
     syncRoom();
-    const weeks = c.plan && c.plan.weeks;
-    if (!weeks || !weeks.length) return null;
-    const now = isoWeekOf(new Date());
-    let wk = weeks.find((w) => w.w === now.w && (!w.y || w.y === now.y));
-    if (!wk) {
-      const t = Date.now();
-      wk = weeks.filter((w) => mondayTime(w) <= t).pop() || weeks[0];
-    }
+    const wk = ppWeekNow(c);
+    if (!wk) return null;
     const keep = C;
     C = c;
     const keepSearch = search;
@@ -6395,7 +6389,54 @@ window.PP = {
     }
     return { svg, seats: Object.assign({}, wk.seats), w: wk.w };
   },
+  // Bordene i denne uges plan: hvem sidder ved samme bord (til grupper)
+  tableGroups(id) {
+    const c = ppFind(id);
+    if (!c) return null;
+    syncRoom();
+    const wk = ppWeekNow(c);
+    if (!wk) return null;
+    const G = geometry(wk.layout || c.layout);
+    return G.tables.map((t) => t.map((s) => wk.seats[s + 1]).filter((n) => typeof n === "string" && n)).filter((g) => g.length);
+  },
+  // Sidemakkere i denne uges plan (to og to ved siden af hinanden)
+  neighborPairs(id) {
+    const c = ppFind(id);
+    if (!c) return null;
+    syncRoom();
+    const wk = ppWeekNow(c);
+    if (!wk) return null;
+    const G = geometry(wk.layout || c.layout);
+    return G.side.map(([i, j]) => [wk.seats[i + 1], wk.seats[j + 1]]).filter((p) => p[0] && p[1]);
+  },
+  // Fælles regler fra Klassehjælper: par-reglerne erstattes, men "skal/bør" og afstand bevares for par, der findes i forvejen
+  setPairRules(id, r) {
+    const c = ppFind(id);
+    if (!c || !r) return false;
+    c.rules = c.rules || {};
+    const S = new Set(c.students || []);
+    const k = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
+    const ok = (p) => p && typeof p.a === "string" && typeof p.b === "string" && p.a !== p.b && S.has(p.a) && S.has(p.b);
+    const oldAv = new Map((c.rules.avoid || []).map((p) => [k(p.a, p.b), p]));
+    const oldTg = new Map((c.rules.together || []).map((p) => [k(p.a, p.b), p]));
+    c.rules.avoid = (Array.isArray(r.avoid) ? r.avoid : []).filter(ok).map((p) => oldAv.get(k(p.a, p.b)) || { a: p.a, b: p.b, level: "side" });
+    c.rules.together = (Array.isArray(r.together) ? r.together : []).filter(ok).map((p) => oldTg.get(k(p.a, p.b)) || { a: p.a, b: p.b });
+    if (c === C) refreshAll(true);
+    persist();
+    return true;
+  },
 };
+function ppWeekNow(c) {
+  const weeks = c.plan && c.plan.weeks;
+  if (!weeks || !weeks.length) return null;
+  const now = isoWeekOf(new Date());
+  let wk = weeks.find((w) => w.w === now.w && (!w.y || w.y === now.y));
+  if (!wk) {
+    const t = Date.now();
+    wk = weeks.filter((w) => mondayTime(w) <= t).pop() || weeks[0];
+  }
+  return wk;
+}
 function isoWeekOf(d) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const day = t.getUTCDay() || 7;
@@ -6420,6 +6461,7 @@ refreshAll(true);
 const PP_ALLOW = new Set([
   "setAbsent", "setDark", "setGroups", "current", "ensure", "select", "students", "planSvg",
   "seats", "dump", "setSchoolHolidays", "rules", "setStudents", "rename", "generate",
+  "weekPlan", "tableGroups", "neighborPairs", "setPairRules",
 ]);
 const KH_TOK = PP_BOOT && typeof PP_BOOT.tok === "string" ? PP_BOOT.tok : null;
 function khPost(ev, data) {
