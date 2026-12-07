@@ -1,0 +1,9 @@
+Tekstgenkendelse i Klassehjælper ("Læs skemaet fra billeder")
+
+tesseract-core.js  – tesseract.js-core 7.0.0 (Tesseract OCR kompileret til WebAssembly, SIMD/LSTM)
+                     Licens: Apache License 2.0 – https://github.com/naptha/tesseract.js-core
+dan.traineddata.gz – dansk sprogdata (tessdata_best, heltal) fra @tesseract.js-data/dan 1.0.0
+                     Licens: Apache License 2.0 (tessdata) / MIT (pakken)
+
+Filerne hentes af Klassehjælper første gang, funktionen bruges, og gemmes i browseren.
+Billederne af skemaerne sendes ingen steder hen – genkendelsen sker på computeren.
