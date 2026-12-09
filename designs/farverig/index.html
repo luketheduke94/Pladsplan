@@ -184,6 +184,7 @@
                 </div>
                 <span class="sp"></span>
                 <span id="seatCount" class="chip"></span>
+                <button class="b soft" id="btnNumTop" title="Vælg selv, hvilke pladser har hvilke numre">🔢 Numre</button>
                 <details class="menu" id="mPreset">
                   <summary class="b soft">🗂 Opstillinger</summary>
                   <div class="menu-pop" id="presetPop" style="min-width: 300px"></div>
@@ -242,6 +243,17 @@
                           <option value="right">Højre / nederst</option>
                         </select></label
                       >
+                      <label class="field"
+                        ><span>Nummer 1 sidder</span
+                        ><select id="numberStart">
+                          <option value="board">Ved tavlen</option>
+                          <option value="back">Længst fra tavlen</option>
+                        </select></label
+                      >
+                      <div class="field">
+                        <button class="b soft" id="btnNumOwn" title="Klik på pladserne i den rækkefølge, de skal have numre">🔢 Nummerér selv…</button>
+                        <span class="help" id="numOwn" hidden>Egen nummerering er slået til.</span>
+                      </div>
                     </div>
                     <h3>Sådan virker det</h3>
                     <p class="help" id="lokHelp"></p>
@@ -635,6 +647,27 @@
     </div>
 
     <!-- tilfældig -->
+    <div id="numDlg" role="dialog" aria-label="Nummerér pladserne">
+      <div class="rnd-card num-card">
+        <div class="rnd-head">
+          <b>🔢 Nummerér pladserne selv</b>
+          <span class="sp"></span>
+          <button class="icon-btn" id="numClose" title="Luk uden at gemme">✕</button>
+        </div>
+        <div class="num-body">
+          <p class="help" id="numInfo"></p>
+          <div id="numSvg" class="num-svg"></div>
+          <div class="row num-bar">
+            <button class="b" id="numUndo">↶ Fortryd</button>
+            <button class="b" id="numReset">Start forfra</button>
+            <button class="b" id="numRev" title="Vend den nuværende nummerering om: den sidste plads bliver nr. 1">⇅ Vend numrene</button>
+            <button class="b" id="numAuto" title="Brug den automatiske nummerering (række for række fra tavlen)">Automatisk</button>
+            <span class="sp"></span>
+            <button class="b primary" id="numSave">Gem numrene</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="rnd" role="dialog" aria-label="Tilfældig">
       <div class="rnd-card">
         <div class="rnd-head">

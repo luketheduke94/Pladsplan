@@ -1181,6 +1181,46 @@ table.list th {
   width: 100%;
   height: 100%;
 }
+#numDlg {
+  position: fixed;
+  inset: 0;
+  background: rgba(39, 35, 64, 0.45);
+  z-index: 56;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.num-card {
+  width: min(1100px, 100%);
+}
+.num-body {
+  padding: 0 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.num-svg {
+  overflow: auto;
+  max-height: 68vh;
+  border-radius: 14px;
+}
+.num-svg svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: 64vh;
+  width: auto;
+  height: auto;
+}
+.num-bar {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.num-bar .sp {
+  flex: 1;
+}
 #rnd {
   position: fixed;
   inset: 0;
@@ -2332,6 +2372,7 @@ html.embed #btnShOff {
                 </div>
                 <span class="sp"></span>
                 <span id="seatCount" class="chip"></span>
+                <button class="b soft" id="btnNumTop" title="Vælg selv, hvilke pladser har hvilke numre">🔢 Numre</button>
                 <details class="menu" id="mPreset">
                   <summary class="b soft">🗂 Opstillinger</summary>
                   <div class="menu-pop" id="presetPop" style="min-width: 300px"></div>
@@ -2390,6 +2431,17 @@ html.embed #btnShOff {
                           <option value="right">Højre / nederst</option>
                         </select></label
                       >
+                      <label class="field"
+                        ><span>Nummer 1 sidder</span
+                        ><select id="numberStart">
+                          <option value="board">Ved tavlen</option>
+                          <option value="back">Længst fra tavlen</option>
+                        </select></label
+                      >
+                      <div class="field">
+                        <button class="b soft" id="btnNumOwn" title="Klik på pladserne i den rækkefølge, de skal have numre">🔢 Nummerér selv…</button>
+                        <span class="help" id="numOwn" hidden>Egen nummerering er slået til.</span>
+                      </div>
                     </div>
                     <h3>Sådan virker det</h3>
                     <p class="help" id="lokHelp"></p>
@@ -2783,6 +2835,27 @@ html.embed #btnShOff {
     </div>
 
     <!-- tilfældig -->
+    <div id="numDlg" role="dialog" aria-label="Nummerér pladserne">
+      <div class="rnd-card num-card">
+        <div class="rnd-head">
+          <b>🔢 Nummerér pladserne selv</b>
+          <span class="sp"></span>
+          <button class="icon-btn" id="numClose" title="Luk uden at gemme">✕</button>
+        </div>
+        <div class="num-body">
+          <p class="help" id="numInfo"></p>
+          <div id="numSvg" class="num-svg"></div>
+          <div class="row num-bar">
+            <button class="b" id="numUndo">↶ Fortryd</button>
+            <button class="b" id="numReset">Start forfra</button>
+            <button class="b" id="numRev" title="Vend den nuværende nummerering om: den sidste plads bliver nr. 1">⇅ Vend numrene</button>
+            <button class="b" id="numAuto" title="Brug den automatiske nummerering (række for række fra tavlen)">Automatisk</button>
+            <span class="sp"></span>
+            <button class="b primary" id="numSave">Gem numrene</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="rnd" role="dialog" aria-label="Tilfældig">
       <div class="rnd-card">
         <div class="rnd-head">
@@ -4162,6 +4235,10 @@ function exampleClass() {
 function normLayout(L) {
   L = Object.assign(presetLayout(), ownObj(L));
   L.cells = L.cells.map((r) => r.map((v) => (v === true ? "u" : v || 0)));
+  if (L.numberStart !== "back") delete L.numberStart;
+  if (Array.isArray(L.order)) L.order = L.order.filter((x) => typeof x === "string" && x.length <= 12).slice(0, 400);
+  else delete L.order;
+  if (L.order && !L.order.length) delete L.order;
   return L;
 }
 function normalizeClass(c) {
@@ -4805,13 +4882,23 @@ function layoutSeats(L) {
       const v = L.cells[r] && L.cells[r][c];
       if (isSeat(v)) out.push({ r, c, f: v });
     }
+  const sg = L.numberStart === "back" ? -1 : 1;
   out.sort(
     (a, b) =>
-      distFromBoard(L, a.r, a.c) - distFromBoard(L, b.r, b.c) ||
+      sg * (distFromBoard(L, a.r, a.c) - distFromBoard(L, b.r, b.c)) ||
       lateral(L, a.r, a.c) - lateral(L, b.r, b.c),
   );
-  out.forEach((s, i) => (s.no = i + 1));
-  return out;
+  const res = applyOrder(out, L.order, (s) => s.r + "," + s.c);
+  res.forEach((s, i) => (s.no = i + 1));
+  return res;
+}
+// Lærerens egen nummerering: pladserne i L.order får numrene 1, 2, 3 …; resten følger efter i den
+// automatiske rækkefølge. En plads hedder "række,kolonne" (gitter) eller "bord:plads" (frit).
+function applyOrder(list, order, idf) {
+  if (!Array.isArray(order) || !order.length) return list;
+  const pos = new Map(order.map((id, i) => [id, i]));
+  const a = list.filter((s) => pos.has(idf(s))).sort((x, y) => pos.get(idf(x)) - pos.get(idf(y)));
+  return a.concat(list.filter((s) => !pos.has(idf(s))));
 }
 const geoCache = new Map();
 const CW = 0.7,
@@ -4840,6 +4927,8 @@ function geometry(L) {
     L.roomH,
     L.board,
     L.numberFrom,
+    L.numberStart,
+    L.order,
     L.tableSize,
     L.windows,
   ]);
@@ -5047,7 +5136,11 @@ function geoFree(L) {
       p.row = row;
       prev = d;
     });
-  raw.sort((a, b) => a.row - b.row || lat(a) - lat(b));
+  const sg = L.numberStart === "back" ? -1 : 1;
+  raw.sort((a, b) => sg * (a.row - b.row) || lat(a) - lat(b));
+  const ord = applyOrder(raw, L.order, (p) => p.t + ":" + p.k).slice();
+  raw.length = 0;
+  raw.push(...ord);
   const n = raw.length;
   raw.forEach((p, i) => {
     placed[p.t].seats[p.k] = i;
@@ -5119,8 +5212,110 @@ const layoutSig = (L) =>
     L.mode === "free" ? [L.free, L.roomW, L.roomH] : L.cells,
     L.board,
     L.numberFrom,
+    L.numberStart,
+    L.order,
     L.tableSize,
   ]);
+// lokalet uden nummereringen – til at se, om en uges plan står i det samme lokale
+const physSig = (L) => JSON.stringify([L.mode, L.mode === "free" ? [L.free, L.roomW, L.roomH] : L.cells, L.tableSize]);
+function seatIds(L) {
+  const G = geometry(L);
+  return L.mode === "free" ? G.pos.map((p) => p.t + ":" + p.k) : G.seats.map((s) => s.r + "," + s.c);
+}
+// Ny nummerering (change ændrer C.layout). Eleverne bliver på deres pladser: planens uger i samme
+// lokale og "fast plads"-regler får de nye numre.
+function renumber(change) {
+  const old = clone(C.layout),
+    oldIds = seatIds(old);
+  change(C.layout);
+  const newIds = seatIds(C.layout);
+  const to = (no) => {
+    const k = newIds.indexOf(oldIds[no - 1]);
+    return k >= 0 ? k + 1 : no;
+  };
+  (C.rules.place || []).forEach((p) => {
+    if (p.type === "fixed" && p.val >= 1 && p.val <= oldIds.length) p.val = to(p.val);
+  });
+  const ps = physSig(old);
+  ((C.plan && C.plan.weeks) || []).forEach((w) => {
+    if (!w || !w.layout || physSig(w.layout) !== ps || !w.seats) return;
+    const wIds = seatIds(w.layout),
+      s = {};
+    for (const k of Object.keys(w.seats)) {
+      const nn = newIds.indexOf(wIds[+k - 1]) + 1;
+      s[nn > 0 ? nn : k] = w.seats[k];
+    }
+    w.seats = s;
+    w.layout = clone(C.layout);
+  });
+}
+
+// ---------- 🔢 nummerér selv ----------
+let numPick = null;
+function openNumDlg() {
+  if (!geometry(C.layout).n) return toast("Lav først nogle pladser i lokalet.", "bad");
+  numPick = [];
+  $("numDlg").style.display = "flex";
+  renderNumDlg();
+}
+function closeNumDlg() {
+  numPick = null;
+  $("numDlg").style.display = "none";
+}
+function renderNumDlg() {
+  const G = geometry(C.layout),
+    P = numPick;
+  $("numSvg").innerHTML = svg2d(
+    { layout: C.layout, seats: {} },
+    { hits: true, seatLabel: (i) => (P.includes(i) ? P.indexOf(i) + 1 : "·"), seatFill: (i) => (P.includes(i) ? THEME.pick : null) },
+  );
+  $("numInfo").innerHTML = P.length
+    ? `<b>${P.length} af ${G.n}</b> pladser har fået et nummer. Klik på den plads, der skal være nr. <b>${P.length + 1}</b>${P.length < G.n ? "" : " – alle har et nummer"}. Klik på en nummereret plads for at fjerne den.`
+    : `Klik på pladserne i den rækkefølge, de skal have numre – først nr. 1, så nr. 2 osv. Pladser, du ikke klikker på, får numrene bagefter i den automatiske rækkefølge. Eleverne bliver siddende, hvor de sidder.`;
+  $("numUndo").disabled = !P.length;
+  $("numReset").disabled = !P.length;
+  $("numSave").disabled = !P.length;
+}
+$("numSvg").onclick = (e) => {
+  const h = e.target.closest("[data-s]");
+  if (!h || !numPick) return;
+  const i = +h.dataset.s,
+    k = numPick.indexOf(i);
+  if (k >= 0) numPick.splice(k, 1);
+  else numPick.push(i);
+  renderNumDlg();
+};
+$("numUndo").onclick = () => (numPick.pop(), renderNumDlg());
+$("numReset").onclick = () => ((numPick = []), renderNumDlg());
+$("numRev").onclick = () => {
+  numPick = [...Array(geometry(C.layout).n).keys()].reverse();
+  renderNumDlg();
+};
+$("numClose").onclick = closeNumDlg;
+$("numDlg").onclick = (e) => {
+  if (e.target.id === "numDlg") closeNumDlg();
+};
+function numApply(order) {
+  checkpoint();
+  renumber((L) => {
+    if (order) L.order = order;
+    else delete L.order;
+  });
+  closeNumDlg();
+  layoutChanged();
+  renderView();
+}
+$("numSave").onclick = () => {
+  const ids = seatIds(C.layout),
+    rest = ids.filter((_, i) => !numPick.includes(i));
+  numApply(numPick.map((i) => ids[i]).concat(rest));
+  toast("Pladserne har fået dine numre. Eleverne sidder samme sted.");
+};
+$("numAuto").onclick = () => {
+  numApply(null);
+  toast("Pladserne nummereres automatisk igen. Eleverne sidder samme sted.");
+};
+$("btnNumOwn").onclick = $("btnNumTop").onclick = openNumDlg;
 
 const ARROW = { u: "↑", d: "↓", l: "←", r: "→" };
 let tool = "u",
@@ -5577,6 +5772,8 @@ function renderLokale() {
   $("freePart").style.display = free ? "" : "none";
   $("windows").value = L.windows;
   $("numberFrom").value = L.numberFrom;
+  $("numberStart").value = L.numberStart === "back" ? "back" : "board";
+  $("numOwn").hidden = !(Array.isArray(L.order) && L.order.length);
   $("boardSide").value = L.board;
   $("lokHelp").innerHTML = free
     ? "Træk bordene derhen, hvor de står. Klik på et bord for at dreje det, ændre antal pladser, kopiere eller slette det."
@@ -6157,13 +6354,27 @@ $("gCols").onchange = (e) => {
   resizeGrid(C.layout.rows, Math.max(1, Math.min(40, +e.target.value || 1)));
   layoutChanged();
 };
-["tableSize", "windows", "numberFrom", "boardSide"].forEach(
+["tableSize", "windows", "boardSide"].forEach(
   (id) =>
     ($(id).onchange = (e) => {
       checkpoint();
       const k = id === "boardSide" ? "board" : id;
       C.layout[k] = id === "tableSize" ? +e.target.value : e.target.value;
       layoutChanged();
+    }),
+);
+// nummereringens retning: eleverne bliver siddende, kun numrene skifter
+["numberFrom", "numberStart"].forEach(
+  (id) =>
+    ($(id).onchange = (e) => {
+      checkpoint();
+      renumber((L) => {
+        L[id] = e.target.value;
+        delete L.order;
+      });
+      layoutChanged();
+      renderView();
+      toast("Pladserne har fået nye numre. Eleverne sidder samme sted.");
     }),
 );
 $("btnFill").onclick = () => {
@@ -7412,22 +7623,34 @@ function svg2d(wk, opt) {
       const pg = opt.seatGroup ? opt.seatGroup(i) : null;
       if (pg != null) s += groupPill(X(p.dx), Y(p.dy) - 13, pg, opt);
       else
-        s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - 9)}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700">${i + 1}</text>`;
+        s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - 9)}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700">${opt.seatLabel ? opt.seatLabel(i) : i + 1}</text>`;
       if (name)
         s += nameText(name, X(p.dx), Y(p.dy) + 13, fs, (t.len * S) / t.n - 8, `${dn} font-weight="700" fill="${THEME.name}"`);
+    } else if (t.rot % 180 === 90) {
+      // lodret bord (fx i en hestesko): navnet står på bordet og går ud mod gangen – aldrig ind over stolen
+      const cs = p.px < t.cx ? 1 : -1,
+        dw = t.depth * S,
+        x0 = X(t.cx) - (cs * dw) / 2 + cs * 4,
+        anc = cs > 0 ? "start" : "end";
+      const pg = opt.seatGroup ? opt.seatGroup(i) : null;
+      if (pg != null) s += groupPill(X(t.cx), Y(p.dy) - (name ? 14 : 0), pg, opt);
+      else
+        s += `<text x="${f1(X(t.cx))}" y="${f1(Y(p.dy) - (name ? 10 : -4))}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700" stroke="${opt.groupOf ? "none" : deskColor(G, t)}" stroke-width="3" paint-order="stroke">${opt.seatLabel ? opt.seatLabel(i) : i + 1}</text>`;
+      if (name && nameW(name, fs) <= dw - 6) s += nameText(name, X(t.cx), Y(p.dy) + 12, fs, dw - 6, `${dn} font-weight="700" fill="${THEME.name}" stroke="${THEME.halo}" stroke-width="4" paint-order="stroke"`);
+      else if (name) s += nameSide(name, x0, Y(p.dy) + 12, fs, dw + 34, anc, `${dn} font-weight="700" fill="${THEME.name}" stroke="${THEME.halo}" stroke-width="4" paint-order="stroke"`);
     } else {
       const mx = (p.dx * 2 + p.px) / 3,
         my = (p.dy * 2 + p.py) / 3;
       const pg = opt.seatGroup ? opt.seatGroup(i) : null;
       if (pg != null) s += groupPill(X(p.dx), Y(p.dy) - (name ? 14 : 0), pg, opt);
       else
-        s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - (name ? 10 : -4))}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700" stroke="${opt.groupOf ? "none" : deskColor(G, t)}" stroke-width="3" paint-order="stroke">${i + 1}</text>`;
+        s += `<text x="${f1(X(p.dx))}" y="${f1(Y(p.dy) - (name ? 10 : -4))}" text-anchor="middle" font-size="12" fill="${THEME.seatNo}" font-weight="700" stroke="${opt.groupOf ? "none" : deskColor(G, t)}" stroke-width="3" paint-order="stroke">${opt.seatLabel ? opt.seatLabel(i) : i + 1}</text>`;
       if (name)
         s += nameText(name, X(mx), Y(my) + 12, fs, Math.max(t.depth * S, (t.len * S) / t.n) + 10, `${dn} font-weight="700" fill="${THEME.name}" stroke="${THEME.halo}" stroke-width="4" paint-order="stroke"`);
     }
     if (opt.interactive && name && lockedSeatOf(name) === i)
       s += `<text class="lockmark" x="${f1(X(p.dx) + 22)}" y="${f1(Y(p.dy) - 12)}" text-anchor="middle" font-size="13"><title>${esc(name)} er låst til plads ${i + 1}</title>🔒</text>`;
-    if (opt.interactive) {
+    if (opt.interactive || opt.hits) {
       const mx = (p.dx + p.px) / 2,
         my = (p.dy + p.py) / 2;
       s += `<rect class="hit" data-s="${i}" x="${f1(X(mx) - 33)}" y="${f1(Y(my) - 45)}" width="66" height="90" fill="transparent" style="cursor:pointer"/>`;
@@ -8208,6 +8431,21 @@ function nameText(name, x, y, fs, avail, attrs) {
       y1 = y - lh / 2 + 1;
     const fitL = (t) => (nameW(t, f) > avail ? ` textLength="${r1(avail)}" lengthAdjust="spacingAndGlyphs"` : "");
     return `<text${attrs} x="${r1(x)}" y="${r1(y1)}" text-anchor="middle" font-size="${r1(f)}"><tspan x="${r1(x)}"${fitL(a)}>${esc(a)}</tspan><tspan x="${r1(x)}" dy="${r1(lh)}"${fitL(b)}>${esc(b)}</tspan></text>`;
+  }
+  const f = Math.max(8, (fs * avail) / nameW(name, fs));
+  return one(f, nameW(name, f) > avail ? ` textLength="${r1(avail)}" lengthAdjust="spacingAndGlyphs"` : "");
+}
+// navn med fast venstre- eller højrekant (lodrette borde); deles i to linjer eller gøres mindre, hvis det er for bredt
+function nameSide(name, x, y, fs, avail, anchor, attrs) {
+  const one = (f, extra = "") => `<text${attrs} x="${r1(x)}" y="${r1(y)}" text-anchor="${anchor}" font-size="${r1(f)}"${extra}>${esc(name)}</text>`;
+  if (nameW(name, fs) <= avail) return one(fs);
+  const cut = name.search(/[-\s](?=\S)/);
+  if (cut > 0) {
+    const a = name.slice(0, cut + 1).trim(),
+      b = name.slice(cut + 1).trim();
+    const f = Math.max(8, Math.min(fs, (fs * avail) / Math.max(nameW(a, fs), nameW(b, fs))));
+    const lh = f * 1.05;
+    return `<text${attrs} x="${r1(x)}" y="${r1(y - lh / 2 + 1)}" text-anchor="${anchor}" font-size="${r1(f)}"><tspan x="${r1(x)}">${esc(a)}</tspan><tspan x="${r1(x)}" dy="${r1(lh)}">${esc(b)}</tspan></text>`;
   }
   const f = Math.max(8, (fs * avail) / nameW(name, fs));
   return one(f, nameW(name, f) > avail ? ` textLength="${r1(avail)}" lengthAdjust="spacingAndGlyphs"` : "");

@@ -1169,6 +1169,46 @@ table.list th {
   width: 100%;
   height: 100%;
 }
+#numDlg {
+  position: fixed;
+  inset: 0;
+  background: rgba(39, 35, 64, 0.45);
+  z-index: 56;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.num-card {
+  width: min(1100px, 100%);
+}
+.num-body {
+  padding: 0 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.num-svg {
+  overflow: auto;
+  max-height: 68vh;
+  border-radius: 14px;
+}
+.num-svg svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: 64vh;
+  width: auto;
+  height: auto;
+}
+.num-bar {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.num-bar .sp {
+  flex: 1;
+}
 #rnd {
   position: fixed;
   inset: 0;
