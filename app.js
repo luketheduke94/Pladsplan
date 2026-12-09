@@ -892,6 +892,12 @@ function geoGrid(L) {
       mx = Math.max(...lat);
     win = lat.map((v) => (mx > mn ? (v - mn) / (mx - mn) : 0.5));
   }
+  // hvor de vandrette borde står i hver række (top og bund i feltet): "u" øverst, "d" nederst
+  const rowBand = {};
+  seats.forEach((s) => {
+    if (s.f === "u") rowBand[s.r] = [0.02, 0.62];
+    else if (s.f === "d" && !rowBand[s.r]) rowBand[s.r] = [CH - 0.62, CH - 0.02];
+  });
   const placed = tables.map((t) => {
     const f = seats[t[0]].f;
     if (horiz(f)) {
@@ -917,12 +923,21 @@ function geoGrid(L) {
       c = seats[t[0]].c;
     const ord = t.slice().sort((a, b) => seats[a].r - seats[b].r);
     if (f === "l") ord.reverse();
+    // Lodrette borde har samme bredde pr. elev som alle andre borde (0,7 m) – ikke rækkens dybde (1,3 m).
+    // Bordet flugter med de vandrette borde i samme række: med bunden i sidste række, ellers toppen i første.
+    const len = t.length * CW - 0.04,
+      top = mn * CH,
+      bot = (mx + 1) * CH;
+    let cy;
+    if (rowBand[mx]) cy = mx * CH + rowBand[mx][1] - len / 2;
+    else if (rowBand[mn]) cy = mn * CH + rowBand[mn][0] + len / 2;
+    else cy = (top + bot) / 2;
     return {
       cx: c * CW + (f === "r" ? CW - 0.22 : 0.22),
-      cy: ((mn + mx + 1) / 2) * CH,
+      cy,
       rot: ROT[f],
       n: t.length,
-      len: (mx - mn + 1) * CH - 0.12,
+      len,
       depth: 0.42,
       seats: ord,
     };
