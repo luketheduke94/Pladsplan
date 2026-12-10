@@ -71,11 +71,11 @@ DB = {
         eggs, wkDay, sleighY, catDay, sumY },                       // 2.35–2.36: easter eggs (til/fra) og hvornår de sidst er vist
   ferie,                      // skolens ferieplan (uger)
   glosLang,                   // "en-GB" | "en-US" – stemmen til udtale af gloser (2.44)
-  myskema: { lessons: [{ d (1–5), s, e ("HH:MM"), k ("6KL"), f (fag), t ("ABC/DEF"), r? }], me, blok: [{ k, w1, w2, t, f }], blokSY, map: { "6KL": klasse-id | "none" }, auto, at, staff: ["ABC", …] },   // 📅 Mit skema (2.39); staff = alle initialer fra blokkalenderen (2.41, hjælper tekstgenkendelsen)
+  myskema: { lessons: [{ d (1–5), s, e ("HH:MM"), k ("6KL"), f (fag), t ("ABC/DEF"), r? }], me, blok: [{ k, w1, w2, t, f }], blokSY, map: { "6KL": klasse-id | "none" }, auto, at, staff: ["ABC", …], course: { "6KL|ENG": forløbs-id } },   // 📅 Mit skema (2.39); staff = alle initialer fra blokkalenderen (2.41, hjælper tekstgenkendelsen)
   newsCache,                  // seneste nyheder (ingen elevdata)
   seenVer, since, guideDone, lastBackup, nagDay
 }
-Modul = { t: "timer"|"prog"|"speak"|"noise"|"bb"|"word"|"duk"|…, w: 3–12, h?, x?, y?, off? }
+Modul = { t: "timer"|"prog"|"speak"|"noise"|"bb"|"word"|"duk"|"grp"|…, w: 3–12, h?, x?, y?, off? }   // grp = 👥 Grupper i I timen (2.47)
 ```
 
 ### Klasse (`normalizeClass` i `core.js` sørger for, at alle felter findes)
@@ -107,9 +107,11 @@ Modul = { t: "timer"|"prog"|"speak"|"noise"|"bb"|"word"|"duk"|…, w: 3–12, h?
 | `lister` | `[{ id, kind: "glos"\|"tl", n, cid?, iid?, rows: [[a, b]] }]` – gemte gloselister (ord, betydning) og tidslinjer (årstal som skrevet, begivenhed) (2.44). Renses af `listsClean` (højst 200 lister, 200 rækker) | Gloser, Tidslinje |
 | `glosCur`, `tlCur` | `{ n, rows }` – det, der vises på tavlen nu (`curClean`) | Tavlen |
 | `think` | `{ k: "venn"\|"t"\|"fud"\|"kwl"\|"fish"\|"map", q, f: [tekst pr. felt] }` – tænkeskemaet på tavlen (2.43). Renses af `thClean` (kendt skema, tekst ≤ 1000 tegn) | Tavlen |
+| `wfLast` | `{ par: kilde, grp: kilde }` – den kilde til makkere/grupper, der sidst blev brugt ved et programpunkt (2.47) | Dagens program |
 | `clRot` | 0–11: hvor langt "person 1, 2, 3 …" er roteret i CL-strukturer (2.40) | CL-strukturer |
 
-**Dag** = `{ program: [{ t, min (0–240; 0 = ingen tid), done?, d?: [underpunkter] }], spoke: [navne], spokeOld: [navne], absent: [navne], exits, vikar?, regroup?, … }`
+**Dag** = `{ program: [{ t, min (0–240; 0 = ingen tid), done?, d?: [underpunkter], wf?: { k: "solo"|"par"|"grp"|"none", n?: 2–6, src?: "cur"|"new"|"seat"|"course" }, quiz?: quiz-id }], src?: { cid, iid }, note?, noteHide?, spoke: [navne], spokeOld: [navne], absent: [navne], exits, vikar?, regroup?, … }`
+`wf` (2.47) = arbejdsform ved punktet (`wfClean` renser; mangler den, foreslår `wfDetect` en ud fra teksten). `quiz` (2.47) = lektionens quiz (`progQuizLink`, kun punkter der nævner en quiz). `src` (2.47) = lektionen, programmet blev hentet fra (`courseToProgram`/`dayToProgram`). `note` = note om lektionen, når programmet ikke kom fra et forløb; `noteHide` = den gule note er lukket.
 `regroup` (2.32) = de faste grupper som tekst (`groupsSig`), når "Genfordel fraværende" er slået til den dag. Fordelingen beregnes hver gang (`regroupCalc`): en elev, der står alene, kommer i den gruppe med færrest til stede (mindst 2), som ikke bryder "må ikke være sammen". Ændres grupperne, gælder den ikke længere. De faste grupper ændres aldrig. Vises i Grupper og på tavlen (`groupsShown`).
 `day()` returnerer altid det samme objekt og udfylder manglende lister.
 `d` (2.37.2): underpunkter fra Forløb. `progGroups` (forloeb.js) lægger linjer, der er rykket mere ind end dagens øverste niveau (fx "- …" under "1. …"), under punktet over dem; "Titel (10 min): tekst" bliver punktet "Titel" med 10 min og teksten som første underpunkt. `dayEntries` giver også `raw` (linjerne med "1."/"- ").
@@ -253,6 +255,22 @@ Kan slås fra med `fx.eggs`. Ingen hurtige blink; "reducér bevægelse" springer
 
 ## 5n. Grupper på tavlen (2.44.1)
 - `groupCards(…, big)` sætter `--nl` (længste navn i tegn) og klassen `dense` (> 10 grupper). Kortene er CSS-containere (`container-type: inline-size`): navnets skrift = min(normal størrelse, kortets bredde ÷ (`--nl` × 0,6)), overskriften højst 12,5 % af bredden og på én linje (ellers "…", hele navnet i `title`). I kort under 320 px kommer rollerne på en linje under navnet, og der regnes med det i højden (`lf` = 1,7).
+
+## 5o. I timen som kontrolcenter (2.47, `js/samspil.js`, `js/lektion.js`, `js/grupper.js`)
+- **Arbejdsform** (`WF_K`, `WF_SRC`, `wfDetect`, `wfClean`, `wfOf`, `wfChip`/`wfMenu` i timen.js): chippen ved punktet viser lærerens valg (fuld kant), et forslag fra teksten (stiplet) eller er tom (vises kun ved musen over). `progPlay` → `wfSets(w)`: par = nye (`makePairs` af de fremmødte, gemmes i `pairs.cur` + historik), klassens makkere eller sidemakkere fra pladsplanen (`PPX.neighborPairs`); grupper = klassens grupper, nye (`makeGroups` af de fremmødte i grupper på n; fraværende lægges i de mindste grupper; `groupsCommit` → historik), borde fra pladsplanen (`PPX.tableGroups`) eller forløbets faste grupper (`wfCourse`: lektionen i `day().src`, ellers et forløb med grupper i ugen). Uden pladsplan/forløb: nye grupper og en besked. Tavlen: timer, grupper, program (+ evt. arbejdsro).
+- **`progGrp`** (kun i hukommelsen, gælder resten af dagen): punktets grupper/makkere. `groupsNow(d, plain)` (grupper.js) = `progGrp` → forløbets faste grupper i ugen → klassens grupper (`groupsShown`); `plain` (vikarsedlen) springer `progGrp` og genfordeling over.
+- **Quiz og brain break** (`BB_RX`, `progBorrow`, `progBack`): ▶ ved et punkt med `quiz` (findes quizzen) → `quizUse(id)` og tavlen [timer], quiz; ▶ ved "brain break"/"bevægelse"/"pause" → `bbPick` og timer med brain breakens `min`. `renderBoard` viser `[data-bdback]` "↩ Tilbage til aktiviteten"; den (eller timerens slut ved brain break, `progTimerDone`) krydser punktet af og giver tavlen dens visning fra før. ➕ Brain break i programmets ⋯ sætter et punkt ind efter det, der er i gang.
+- **👥 Grupper i I timen** (`MOD_INFO.grp`, `renderGrpMod`, `grpMiniHtml`): små kort (navne + rollernes ikoner), 📺 På tavlen (`showGroupBoard`), ✏️ Ret (Grupper, eller forløbet for forløbets grupper). På tavlen ved siden af andre moduler bruges de samme kompakte kort (`gmini big`, uden roller); alene på tavlen som før (`groupCards`).
+- **Dagens lektion fra skemaet** (`skCoursesFor`, `skLessonFor`, `skLessonHtml`, `lessonOpen`): "Nu: …" får "📚 forløb, uge, dag" (klik → Forløb ved lektionen, markeret `it-hl`; skifter klasse om nødvendigt), ▾ ved flere forløb (valget i `myskema.course`, bruges også af `skCourseFor`/"Hent fra mit skema") og "📋 Hent lektionen", når dagens program er tomt.
+- **Noter efter lektionen** (`lessonNoteOffer`, `lessonNoteModal`, `lessonLastNote`, `lessonNoteBox`): når dagens sidste punkt krydses af (klik eller timerens slut), tilbyder en besked "📝 Skriv en note til lektionen". Noten gemmes som `"📝 d/m: tekst"` i lektionens `notes` (ellers `day().note`). "➡ Tag med til næste gang" lægger de afkrydsede, ikke-nåede punkter som aktiviteter i næste lektion (`lessonOrder`: uge, så rækkefølge). Den gule boks øverst i programmet viser den seneste note fra samme lektion (en anden dag) eller den forrige lektion; ✕ sætter `noteHide`.
+- Tests: `tarbejdsform`, `tprogstart`, `tlektion`, `tgrptimen`.
+
+## 5p. Ensartet brugerflade (2.48, `js/core.js`)
+- `EMO`: én emoji pr. begreb (⏳ timer, 📋 program, 🧠 quiz, 🔤 gloser, 🕰️ tidslinje, 🗓️ skema, 📆 årsoverblik, 📅 uger …). Skema-tekster bruger 🗓️, tidslinjen 🕰️, "Hent sidste program" 🕘.
+- `menuHtml(items, {cls, title, size})`: den fælles ⋯-menu (`details.menu` + `.menu-pop`; lukker ved klik udenfor og Esc som før). Bruges af lektionens ⋯ i Forløb (`itemMore`: grupper, CL, quiz, tænkeskema, gloser, tidslinje); ved lektionen ses kun 📋 Til … og ✏️ Redigér.
+- `modalFoot({del, cancel, ok, extra})` og `modalFootFix(card)`: dialogens nederste knaprække (direkte under kortet, kun knapper) får klassen `mfoot` og orden Slet (`mf-del`, venstre) · øvrige · Annullér/Luk · primær; højst én primær knap (de andre bliver `soft`); tomme mellemrum fjernes. Køres i `openModal` og igen via en MutationObserver, når dialogen tegnes om.
+- CSS: `@media (pointer: coarse)` giver ikonknapper, chips, tid og arbejdsform mindst 40 × 40 px; `@media (max-width: 560px)` lader programpunktets tekst få hele linjen. Uge-chippen for denne uge har mørk tekst i mørkt tema (kontrast); tidligere uger er nedtonede med farve i stedet for gennemsigtighed.
+- Test: `tui` (byggeklodser, dialogbunde i 7 dialoger, Esc/klik udenfor, emojier, lektionens ⋯, axe i lyst og mørkt tema, trykflader på tablet og telefon). Før/efter-skærmbilleder: `ktest/uishots.py <mappe>` og `ktest/uicompare.py`.
 
 ## 6. Tests (Playwright, `/ktest`)
 
