@@ -58,6 +58,8 @@ const PROG_SCENES = [
   [/læs|stille|fordyb/i, (t) => ["timer", "prog", "calm", /stille/i.test(t) ? "noise" : null]],
   [/quiz/i, () => ["timer", "quiz"]],
   [/fremlæg|oplæg/i, () => ["timer", "prog", cls().groups.sets ? "grp" : "speak"]],
+  // selvstændigt arbejde: ekstraopgaverne på tavlen, hvis der er nogen (2.53)
+  [/opgave|selvstændig|individuel|skriv/i, () => ["timer", "prog", typeof fdHas === "function" && fdHas() ? "fdig" : null]],
 ];
 function progScene(t) {
   for (const [rx, f] of PROG_SCENES) if (rx.test(t)) return f(t).filter((k) => k && WIDGETS[k]);

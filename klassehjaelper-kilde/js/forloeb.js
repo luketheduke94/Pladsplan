@@ -760,7 +760,8 @@ function itemMore(it, c) {
     (typeof itemClBtn === "function" ? itemClBtn(it) : "") +
     (typeof itemQuizBtn === "function" ? itemQuizBtn(it, c) : "") +
     (typeof itemThinkBtn === "function" ? itemThinkBtn(it) : "") +
-    (typeof itemFagBtns === "function" ? itemFagBtns(it) : "");
+    (typeof itemFagBtns === "function" ? itemFagBtns(it) : "") +
+    (typeof itemFdBtn === "function" ? itemFdBtn(it) : "");
   if (!h) return "";
   const n = (h.match(/<button/g) || []).length;
   return menuHtml(h, { cls: "it-more", title: `${n} ${n === 1 ? "værktøj" : "værktøjer"} til lektionen` }).replace('title="', `data-n="${n}" title="`);
@@ -1224,6 +1225,7 @@ $("flBody").addEventListener("click", async (e) => {
     if (a === "quiz") return itemQuiz(c, it);
     if (a === "think") return itemThink(it);
     if (a === "glos" || a === "tl") return itemFag(a, c, it);
+    if (a === "fdig") return itemFdig(c, it);
     if (a === "prog")
       return ia.dataset.day != null
         ? dayToProgram(dayEntries(it.acts)[+ia.dataset.day], c, it)

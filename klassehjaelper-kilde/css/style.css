@@ -5931,3 +5931,242 @@ html[data-theme="dark"] .ws.now {
   color: #14102a;
 }
 
+
+/* 🎉 årshjul (2.53) */
+.ev-empty {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.ev-first {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--accent2Soft);
+  color: var(--ink);
+}
+.ev-num {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent2Deep);
+  text-align: center;
+  min-width: 56px;
+}
+.ev-num small {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+.ev-what {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ev-what b {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.ev-date {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ev-more {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.ev-more li {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.ev-n {
+  font-weight: 700;
+}
+.ev.big .ev-first {
+  padding: 3vh 3vw;
+  gap: 3vw;
+  border-radius: 20px;
+}
+.ev.big .ev-num {
+  font-size: 12vh;
+  min-width: 18vh;
+}
+.ev.big .ev-num small {
+  font-size: 3vh;
+}
+.ev.big .ev-what b {
+  font-size: 6vh;
+}
+.ev.big .ev-date {
+  font-size: 2.6vh;
+}
+.ev.big .ev-more {
+  margin-top: 2vh;
+  gap: 1vh;
+  font-size: 3vh;
+}
+.ev.big .ev-more li {
+  padding: 1vh 1.5vw;
+  border-radius: 12px;
+}
+.bd-grid:not([data-n="1"]) .ev.big .ev-num {
+  font-size: 7vh;
+  min-width: 10vh;
+}
+.bd-grid:not([data-n="1"]) .ev.big .ev-what b {
+  font-size: 3.6vh;
+}
+.bd-grid[data-n="3"] .ev.big .ev-first,
+.bd-grid[data-n="4"] .ev.big .ev-first {
+  padding: 1.5vh 1.5vw;
+}
+.bd-grid[data-n="3"] .ev.big .ev-num,
+.bd-grid[data-n="4"] .ev.big .ev-num {
+  font-size: 5vh;
+  min-width: 8vh;
+}
+.bd-grid[data-n="3"] .ev.big .ev-num small,
+.bd-grid[data-n="4"] .ev.big .ev-num small,
+.bd-grid[data-n="3"] .ev.big .ev-date,
+.bd-grid[data-n="4"] .ev.big .ev-date {
+  font-size: 1.8vh;
+}
+.bd-grid[data-n="3"] .ev.big .ev-what b,
+.bd-grid[data-n="4"] .ev.big .ev-what b {
+  font-size: 2.8vh;
+}
+.bd-grid[data-n="3"] .ev.big .ev-more,
+.bd-grid[data-n="4"] .ev.big .ev-more {
+  font-size: 1.9vh;
+  margin-top: 1vh;
+}
+.ev-head,
+.ev-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 150px 40px;
+  gap: 8px;
+  align-items: center;
+}
+.ev-row {
+  margin-top: 8px;
+}
+.ev-row input {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .ev-head {
+    display: none;
+  }
+  .ev-row {
+    grid-template-columns: 1fr 1fr 40px;
+  }
+  .ev-row .ev-in-n {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ✅ når du er færdig (2.53) */
+.fd {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.fd-col {
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--soft);
+  border-top: 4px solid var(--line2);
+}
+.fd-m {
+  border-top-color: var(--accent2);
+}
+.fd-u {
+  border-top-color: var(--accent2Deep);
+}
+.fd-lv {
+  font-weight: 800;
+  font-size: 14px;
+}
+.fd-st {
+  color: var(--accent2Deep);
+  letter-spacing: 1px;
+}
+.fd ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 14px;
+}
+.fd ul li + li {
+  margin-top: 4px;
+}
+.fd-foot {
+  margin-top: 8px;
+  gap: 8px;
+}
+.fd.big {
+  gap: 2vw;
+}
+.fd.big .fd-col {
+  padding: 2vh 1.5vw;
+  border-radius: 20px;
+  border-top-width: 8px;
+}
+.fd.big .fd-lv {
+  font-size: 3.6vh;
+}
+.fd.big ul {
+  font-size: 3.4vh;
+  padding-left: 1.2em;
+  margin-top: 1vh;
+}
+.fd.big ul li + li {
+  margin-top: 1vh;
+}
+.bd-grid:not([data-n="1"]) .fd.big .fd-lv {
+  font-size: 2.6vh;
+}
+.bd-grid:not([data-n="1"]) .fd.big ul {
+  font-size: 2.4vh;
+}
+.bd-grid[data-n="3"] .fd.big .fd-lv,
+.bd-grid[data-n="4"] .fd.big .fd-lv {
+  font-size: 2vh;
+}
+.bd-grid[data-n="3"] .fd.big ul,
+.bd-grid[data-n="4"] .fd.big ul {
+  font-size: 1.9vh;
+}
+.bd-grid[data-n="3"] .fd.big .fd-col,
+.bd-grid[data-n="4"] .fd.big .fd-col {
+  padding: 1vh 1vw;
+  border-top-width: 4px;
+}
+.fd-ed {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.fd-ed-c {
+  display: grid;
+  gap: 4px;
+}
+.fd-ed-c textarea {
+  width: 100%;
+  resize: vertical;
+  height: 128px;
+  min-height: 64px;
+}
+@media (max-width: 700px) {
+  .fd-ed {
+    grid-template-columns: 1fr;
+  }
+}

@@ -98,6 +98,8 @@ const VCLASS = V.obj({
   lister: V.arr(V.obj({ id: SHORT, kind: SHORT, n: V.str(200), cid: V.nul(SHORT), iid: V.nul(SHORT), rows: V.arr(V.arr(V.str(300), 2), 200) }), 200),
   glosCur: V.nul(V.obj({ n: V.nul(V.str(200)), rows: V.arr(V.arr(V.str(300), 2), 200) })),
   tlCur: V.nul(V.obj({ n: V.nul(V.str(200)), rows: V.arr(V.arr(V.str(300), 2), 200) })),
+  events: V.arr(V.obj({ id: SHORT, n: V.str(200), d: SHORT, e: V.nul(SHORT) }), 200), evHol: V.bool,
+  fdig: V.nul(V.obj({ b: V.arr(V.str(300), 50), m: V.arr(V.str(300), 50), u: V.arr(V.str(300), 50), at: V.nul(SHORT), src: V.nul(V.str(200)) })),
   quizzes: V.arr(V.obj({ id: SHORT, n: V.str(200), cid: V.nul(SHORT), iid: V.nul(SHORT), mix: V.bool,
     qs: V.arr(V.obj({ q: V.str(600), a: V.arr(V.str(300), 6), x: V.nul(V.str(600)) }), 300) }), 200),
 });

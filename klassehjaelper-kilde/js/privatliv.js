@@ -57,6 +57,8 @@ function privacyCleanup(force) {
         const d = k.slice(0, 10);
         if (/^\d{4}-\d\d-\d\d$/.test(d) && ageDays(d) > KEEP_LONG) delete G.roleSeen[k];
       });
+    // årshjulet (2.53): begivenheder, der sluttede for over 30 dage siden
+    if (Array.isArray(c.events)) c.events = c.events.filter((x) => !(x && ageDays(x.e || x.d) > 30));
   });
   DB.cleaned = today();
   save();

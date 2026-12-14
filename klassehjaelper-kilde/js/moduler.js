@@ -58,6 +58,8 @@ const MOD_INFO = {
   },
   note: { i: "📌", n: "Huskeseddel", d: "Ugens fokus, regler eller en besked til klassen.", w: 4 },
   grp: { i: "👥", n: "Grupper", d: "De grupper, der gælder nu – fra Grupper, forløbet eller programpunktet.", w: 6 },
+  aar: { i: "🎉", n: "Årshjul", d: "Nedtælling til klassens begivenheder og ferier – fx \"12 dage til lejrskole\".", w: 4 },
+  fdig: { i: "✅", n: "Når du er færdig", d: "Ekstraopgaver i tre niveauer til dem, der bliver hurtigt færdige.", w: 6 },
 };
 // Ny bruger: kun fire moduler fremme. Resten ligger klar under "Vælg moduler".
 const DEFAULT_DASH = [

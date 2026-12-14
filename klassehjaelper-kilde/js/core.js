@@ -186,6 +186,10 @@ function normalizeClass(c) {
       }),
     );
   if (c.think !== undefined && typeof thClean === "function") c.think = thClean(c.think);
+  // årshjul og "Når du er færdig" (2.53)
+  if (c.events !== undefined && typeof eventsClean === "function") c.events = eventsClean(c.events);
+  if (c.evHol !== undefined) c.evHol = c.evHol !== false;
+  if (c.fdig !== undefined && typeof fdClean === "function") c.fdig = fdClean(c.fdig);
   // egne quizzer (2.42)
   if (c.quizzes !== undefined) c.quizzes = typeof quizzesClean === "function" ? quizzesClean(c.quizzes) : Array.isArray(c.quizzes) ? c.quizzes : [];
   c.ruleSnap = Array.isArray(c.ruleSnap) ? c.ruleSnap.filter((k) => typeof k === "string" && k.length < 220) : [];
@@ -217,8 +221,17 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.52.0";
+const KH_VERSION = "2.53.0";
 const KH_NEWS = [
+  [
+    "2.53.0",
+    "december 2026",
+    [
+      "🎉 Årshjul: nyt modul i I timen og på tavlen, der tæller ned til klassens begivenheder (fx \"12 dage til lejrskole\") – og til ferierne fra ferieplanen.",
+      "✅ Når du er færdig: nyt modul med ekstraopgaver i tre niveauer (basis, middel, udfordring). Skriv dem selv, eller hent dem fra lektionen i Forløb (en linje \"Når du er færdig:\" med \"- Basis: …\", \"- Middel: …\" og \"- Udfordring: …\" under).",
+      "Begge moduler slås til under \"Vælg moduler\" i I timen.",
+    ],
+  ],
   [
     "2.52.0",
     "december 2026",

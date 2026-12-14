@@ -419,6 +419,7 @@ section.on {
 input[type="text"],
 input[type="number"],
 input[type="search"],
+input[type="date"],
 select,
 textarea {
   border: 1.5px solid var(--line2);
