@@ -14,7 +14,7 @@ async def main():
     await pg.goto(U); await pg.wait_for_timeout(800)
     await pg.evaluate("async()=>{localStorage.clear(); await new Promise(r=>{const q=indexedDB.deleteDatabase('klassehjaelper_data');q.onsuccess=q.onerror=q.onblocked=r})}"); await pg.reload(); await pg.wait_for_timeout(1500)
     await pg.evaluate("DB.guideDone=true;try{closeModal()}catch(e){}; cls().students=['Alva','Bo','Cira']; save()")
-    before=await pg.evaluate("JSON.stringify(DB.classes)")
+    before=await pg.evaluate("JSON.stringify(DB.classes.map(c=>[c.id,c.name,c.students,c.courses,c.groups.sets,c.avoid,c.together]))")  # kun det, en kopi kunne ændre (dagens dato-felter kan komme til i baggrunden)
     # ---- 150 ødelagte kopier: afvises med en besked, intet ændres, ingen fejl
     random.seed(7); bad=[]
     d=json.loads(base)
@@ -37,7 +37,7 @@ async def main():
     res=await pg.evaluate("""async(V)=>{const out=[]; for(const t of V){ let r='ok'; try{ backupParse(t) }catch(e){ r='afvist' } out.push(r) } return out}""", variants)
     ok('135 ødelagte kopier bliver afvist af kontrollen', all(r=='afvist' for i,r in enumerate(res) if i%10!=7), {k:res.count(k) for k in set(res)})
     ok('15 gyldige kopier med en ekstra "__proto__"-nøgle bliver renset og kan åbnes', all(r=='ok' for i,r in enumerate(res) if i%10==7))
-    ok("… og klassens data er uændrede", await pg.evaluate("JSON.stringify(DB.classes)")==before)
+    ok("… og klassens data er uændrede", await pg.evaluate("JSON.stringify(DB.classes.map(c=>[c.id,c.name,c.students,c.courses,c.groups.sets,c.avoid,c.together]))")==before)
     ok('ingen prototype-forurening', await pg.evaluate("({}).polluted===undefined && Object.prototype.polluted===undefined"))
     # ---- migrering: schemaVersion 1 → 2, kan køres igen
     m=await pg.evaluate("""()=>{const d=JSON.parse(JSON.stringify(DB)); d.schemaVersion=1; d.classes[0].groups.roleLog={'Alva':{'🗣':2}}; delete d.classes[0].groups.roleDays;
