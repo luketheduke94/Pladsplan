@@ -1,0 +1,36 @@
+
+/* Pladsplanlæggeren inde i Klassehjælper: hele fanen står i Pladsers farve (rav).
+   Lægges oven på Klassehjælpers theme.css inde i Pladser-rammen. */
+html.embed body,
+html.embed main section,
+html.embed #tabs button,
+html.embed .modal-card,
+html.embed .side {
+  --c: var(--pal-pladser) !important;
+  --soft: var(--pal-pladser-soft) !important;
+  --deep: var(--pal-pladser-deep) !important;
+  --fill: var(--pal-pladser-fill, var(--pal-pladser)) !important;
+  --accent: var(--pal-pladser) !important;
+  --accentSoft: var(--pal-pladser-soft) !important;
+}
+html.embed body {
+  --tint: color-mix(in srgb, var(--c) 9%, var(--bg0));
+  --cardLine: color-mix(in srgb, var(--c) 16%, var(--line));
+  background: var(--tint);
+}
+html.embed main {
+  background:
+    radial-gradient(1200px 380px at 70% -120px, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%),
+    var(--tint);
+}
+html.embed .side {
+  background: var(--card);
+}
+/* Trinene (Lokale, Regler, Uger og plan, Se plan) står i Pladsers farve */
+html.embed #tabs button.on {
+  background: var(--fill);
+}
+html.embed #tabs button.on .txt b {
+  color: #fff;
+}
+

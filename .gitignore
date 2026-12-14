@@ -1,0 +1,4 @@
+node_modules/
+klassehjaelper-kilde/dist/
+klassehjaelper-kilde/test/*.png
+__pycache__/

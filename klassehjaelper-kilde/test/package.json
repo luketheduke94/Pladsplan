@@ -1,0 +1,21 @@
+{
+  "name": "test",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axe-core": "^4.14.1",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
+    "postcss": "^8.5.35",
+    "postcss-selector-parser": "^7.2.1"
+  }
+}

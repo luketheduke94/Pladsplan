@@ -1,0 +1,30 @@
+# Kører alle Klassehjælpers tests, hver gang der lægges noget op (og kan startes med hånden under Actions).
+name: Klassehjælper – tests
+on:
+  push:
+    paths: ["klassehjaelper-kilde/**", "klassehjaelper/**", "dist/pladsplanlaegger.html", ".github/workflows/klassehjaelper-test.yml"]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: klassehjaelper-kilde
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Værktøjer
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils libreoffice-writer-nogui fonts-noto-color-emoji
+          pip install -q playwright==1.* openpyxl python-docx
+          cd test && npm ci --silent
+      - name: Byg
+        run: node build.mjs
+      - name: Den byggede fil er den udgivne
+        run: cmp dist/klassehjaelper.html ../klassehjaelper/klassehjaelper.html
+      - name: Alle tests
+        run: CHROME=$(which google-chrome) bash run_all.sh

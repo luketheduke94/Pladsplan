@@ -1,0 +1,462 @@
+
+/* ============================================================
+   Farver og temaer
+   Hver fane har sin egen farve. Farverne bruges ens overalt:
+   --c      fanens farve (kanter, markeringer, ikoner)
+   --soft   lys baggrund i fanens farve (sekundære knapper, kort)
+   --fill   baggrund på fyldte knapper (hovedhandling)
+   --onFill tekst på fyldte knapper
+   --deep   tekst i fanens farve på lys baggrund
+   Faste betydninger på tværs af faner:
+   grøn = gem/godkend · rød = slet/nulstil · blå = vis på tavlen/del/udskriv
+   Fanens farve går igennem hele fanen: baggrund, sidehoved, kort, valgknapper,
+   uger i forløb og grupper. Fyldte knapper har hvid tekst (kontrast mindst WCAG AA).
+   ============================================================ */
+
+:root {
+  --bg0: #f7f7fb;
+  --onFill: #ffffff;
+  --save: #15803d;
+  --saveSoft: #e3f6ea;
+  --saveDeep: #146c35;
+  --saveOn: #ffffff;
+  --show: #1d4ed8;
+  --showSoft: #e6eeff;
+  --showDeep: #1e40af;
+  --showOn: #ffffff;
+  --danger: #c8283c;
+  --dangerSoft: #fdeaec;
+  --dangerDeep: #a61e30;
+  --dangerOn: #ffffff;
+  --pal-timen: #c9401f;
+  --pal-timen-soft: #fdeee9;
+  --pal-timen-deep: #a8361a;
+  --pal-pladser: #b45309;
+  --pal-pladser-soft: #fdf2e2;
+  --pal-pladser-deep: #92440b;
+  --pal-grupper: #0e7490;
+  --pal-grupper-soft: #e0f4f8;
+  --pal-grupper-deep: #0c5f76;
+  --pal-forloeb: #4338ca;
+  --pal-forloeb-soft: #ecebfd;
+  --pal-forloeb-deep: #3730a3;
+  --pal-elever: #9333ea;
+  --pal-elever-soft: #f4ebfe;
+  --pal-elever-deep: #7a22c7;
+  --pal-laerer: #be185d;
+  --pal-laerer-soft: #fdeaf3;
+  --pal-laerer-deep: #9d174d;
+  --pal-fill-mode: solid;
+}
+
+/* Hver fane henter sine farver fra paletten. Fanens farver gælder også dialoger,
+   fordi body får fanens navn (data-tab). */
+body[data-tab="timen"],
+#s-timen,
+#board,
+#tabs [data-t="timen"] {
+  --c: var(--pal-timen);
+  --soft: var(--pal-timen-soft);
+  --deep: var(--pal-timen-deep);
+  --fill: var(--pal-timen-fill, var(--pal-timen));
+}
+body[data-tab="pladser"],
+#s-pladser,
+#tabs [data-t="pladser"] {
+  --c: var(--pal-pladser);
+  --soft: var(--pal-pladser-soft);
+  --deep: var(--pal-pladser-deep);
+  --fill: var(--pal-pladser-fill, var(--pal-pladser));
+}
+body[data-tab="grupper"],
+#s-grupper,
+#tabs [data-t="grupper"] {
+  --c: var(--pal-grupper);
+  --soft: var(--pal-grupper-soft);
+  --deep: var(--pal-grupper-deep);
+  --fill: var(--pal-grupper-fill, var(--pal-grupper));
+}
+body[data-tab="forloeb"],
+#s-forloeb,
+#tabs [data-t="forloeb"] {
+  --c: var(--pal-forloeb);
+  --soft: var(--pal-forloeb-soft);
+  --deep: var(--pal-forloeb-deep);
+  --fill: var(--pal-forloeb-fill, var(--pal-forloeb));
+}
+body[data-tab="laerer"],
+#s-laerer,
+#tabs [data-t="laerer"] {
+  --c: var(--pal-laerer);
+  --soft: var(--pal-laerer-soft);
+  --deep: var(--pal-laerer-deep);
+  --fill: var(--pal-laerer-fill, var(--pal-laerer));
+}
+body[data-tab="elever"],
+#s-elever,
+#tabs [data-t="elever"] {
+  --c: var(--pal-elever);
+  --soft: var(--pal-elever-soft);
+  --deep: var(--pal-elever-deep);
+  --fill: var(--pal-elever-fill, var(--pal-elever));
+}
+
+/* ---------- knapper ---------- */
+/* Hovedhandlingen: fyldt knap i fanens farve */
+.b.primary,
+.b.fun {
+  background: var(--fill);
+  color: var(--onFill);
+  border-color: transparent;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--c) 30%, transparent);
+}
+/* Andre knapper: tonet baggrund i fanens farve */
+.b.soft {
+  background: var(--soft);
+  color: var(--deep);
+  border-color: color-mix(in srgb, var(--c) 18%, transparent);
+}
+.b.soft:hover {
+  background: color-mix(in srgb, var(--soft) 84%, var(--c));
+}
+/* Almindelige knapper: hvide med en kant i fanens farve */
+.b:not(.primary):not(.fun):not(.soft):not(.ghost):not(.save):not(.show):not(.danger) {
+  border-color: color-mix(in srgb, var(--c) 28%, var(--line2));
+  color: var(--deep);
+}
+.b.ghost {
+  color: var(--ink2);
+}
+.b.ghost:hover {
+  background: var(--soft);
+  color: var(--deep);
+}
+
+/* Gem, Vis og Sjov er primærknapper – se Designsystem nederst */
+.b.danger:not(.ghost):not(.primary) {
+  background: var(--card);
+  color: var(--dangerDeep);
+  border-color: var(--line2);
+}
+.b.ghost.danger {
+  color: var(--dangerDeep);
+}
+.b.ghost.danger:hover {
+  background: var(--dangerSoft);
+}
+.b.save:hover,
+.b.show:hover,
+.b.primary:hover,
+.b.fun:hover {
+  filter: brightness(1.06);
+}
+.menu-pop button.danger,
+.menu-pop .danger {
+  color: var(--dangerDeep);
+}
+
+/* Fanerne i menuen */
+#tabs .ico {
+  background: var(--soft);
+}
+#tabs button.on {
+  background: var(--soft);
+}
+#tabs button.on .ico {
+  background: var(--fill);
+}
+#tabs button.on .txt b {
+  color: var(--deep);
+}
+.pico {
+  background: var(--fill);
+}
+
+/* ============================================================
+   Fanens farve hele vejen igennem
+   ============================================================ */
+/* Baggrunden får et strejf af fanens farve */
+body[data-tab] {
+  --tint: color-mix(in srgb, var(--c) 9%, var(--bg0));
+  --cardLine: color-mix(in srgb, var(--c) 16%, var(--line));
+  background: var(--tint);
+}
+body[data-tab] main {
+  background:
+    radial-gradient(1200px 380px at 70% -120px, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%),
+    var(--tint);
+}
+/* Sidehovedet: et farvet bånd øverst på fanen */
+main section > .page {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--c) 20%, var(--card)) 0%, color-mix(in srgb, var(--c) 7%, var(--card)) 65%, var(--card) 100%);
+  border: 1px solid var(--cardLine);
+  border-left: 6px solid var(--c);
+  border-radius: 20px;
+  padding: 12px 16px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--c) 12%, transparent);
+}
+.ptitle h1 {
+  color: var(--deep);
+}
+.ptitle p {
+  color: color-mix(in srgb, var(--deep) 60%, var(--muted));
+}
+/* Kort: farvet kant øverst og overskrifter i fanens farve */
+main .card:not(.inset),
+.dash > * {
+  border-color: var(--cardLine);
+  border-top: 4px solid var(--c);
+}
+main .card h3,
+main .card h2,
+.modal-card h2,
+.modal-card h3 {
+  color: var(--deep);
+}
+.card.inset {
+  background: var(--soft);
+  border-color: var(--cardLine);
+}
+/* Dialoger: farvet kant øverst i fanens farve */
+.modal-card {
+  border-top: 6px solid var(--c);
+}
+/* Valgknapper (fx "Elever pr. gruppe / Antal grupper") */
+.seg {
+  background: var(--soft);
+}
+.seg button.on {
+  background: var(--fill);
+  color: var(--onFill);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--c) 30%, transparent);
+}
+.seg button:hover:not(.on) {
+  background: color-mix(in srgb, var(--soft) 60%, var(--card));
+}
+/* Små mærker og ikonknapper */
+.chip {
+  background: var(--soft);
+  color: var(--deep);
+}
+.icon-btn {
+  border-color: color-mix(in srgb, var(--c) 28%, var(--line2));
+  color: var(--deep);
+}
+.icon-btn:hover {
+  background: var(--soft);
+}
+input[type="text"]:not(:focus),
+input[type="number"]:not(:focus),
+input:not([type]):not(:focus),
+textarea:not(:focus),
+select:not(:focus) {
+  border-color: color-mix(in srgb, var(--c) 22%, var(--line2));
+}
+main a {
+  color: var(--deep);
+}
+/* Menuen: den valgte fane står fyldt i sin farve */
+#tabs button.on {
+  background: var(--fill);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--c) 30%, transparent);
+}
+#tabs button.on .ico {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+#tabs button.on .txt b,
+#tabs button.on .txt small {
+  color: #fff;
+}
+/* fuld kontrast på den valgte fanes undertekst (axe, WCAG AA) */
+#tabs button.on .txt small {
+  opacity: 1;
+}
+#tabs button:not(.on) .txt b {
+  color: var(--deep);
+}
+
+/* Grupper: grupperne står i fanens farve (på tavlen beholder de hver sin farve) */
+#s-grupper .gcard,
+#s-grupper .pcard {
+  --gc: var(--c) !important;
+  --gs: var(--soft) !important;
+}
+#s-grupper .gcard:nth-child(even),
+#s-grupper .pcard:nth-child(even) {
+  --gc: color-mix(in srgb, var(--fill) 78%, black) !important;
+  --gs: color-mix(in srgb, var(--c) 14%, var(--card)) !important;
+}
+#s-grupper .gc-no {
+  background: var(--fill);
+  color: #fff;
+  border-color: transparent;
+}
+
+/* Forløb: uger og tidslinje i fanens farve (kursets egen farve ses på kortene i oversigten) */
+#s-forloeb .ws {
+  --wc: var(--c) !important;
+}
+#s-forloeb .tl-wk,
+#s-forloeb .tl-topic {
+  --gc: var(--fill) !important;
+  --gs: var(--soft) !important;
+}
+#s-forloeb .tl-wk:nth-of-type(even) {
+  --gc: color-mix(in srgb, var(--fill) 78%, black) !important;
+}
+#s-forloeb .fl-hero {
+  --gc: var(--c) !important;
+  --gs: var(--soft) !important;
+}
+
+/* ============================================================
+   Mørkt tema – samme layout, kun farverne skifter.
+   Vælges under ⚙️ Indstillinger (Lyst / Mørkt / Følg computeren).
+   Udskrifter er altid lyse, derfor gælder det kun på skærmen.
+   ============================================================ */
+@media screen {
+  /* mærker som "24 elever": lysere tekst på den mørke tonede baggrund (axe, WCAG AA) */
+  html[data-theme="dark"] .badge {
+    color: color-mix(in srgb, var(--c) 40%, #fff);
+  }
+  html[data-theme="dark"] .qz-ans:not(.hide) {
+    background: #123a2c;
+    color: #c9f5e2;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg0: #12131b;
+    --bg: #171824;
+    --card: #1f2131;
+    --ink: #eceaf6;
+    --ink2: #cdcadf;
+    --muted: #9d9ab4;
+    --line: #2d3045;
+    --line2: #3b3f58;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --ok: #4ade80;
+    --okBg: #14301f;
+    --okLine: #1f4d31;
+    --dangerTx: #ff7a8a;
+    --dangerBg: #3a1820;
+    --dangerLine: #5c2531;
+    --warn: #fbbf24;
+    --warnBg: #352a0c;
+    --warnLine: #5c4a1a;
+    --accent2: #fb923c;
+    --accent2Soft: #3a2010;
+    --accent2Deep: #fdba74;
+    --info: #8ab4ff;
+    --infoBg: #172440;
+    --infoLine: #253a66;
+    --save: #15803d;
+    --saveSoft: #173523;
+    --saveDeep: #86efac;
+    --show: #2f5fe0;
+    --showSoft: #1a2747;
+    --showDeep: #a9c4ff;
+    --danger: #c8283c;
+    --dangerSoft: #3a1820;
+    --dangerDeep: #ffa3ae;
+    --pal-timen: #f0704e;
+    --pal-timen-fill: #c9401f;
+    --pal-timen-soft: #3a2120;
+    --pal-timen-deep: #ffbba6;
+    --pal-pladser: #ec9f3a;
+    --pal-pladser-fill: #b45309;
+    --pal-pladser-soft: #37291a;
+    --pal-pladser-deep: #fcd38f;
+    --pal-grupper: #33b5d3;
+    --pal-grupper-fill: #0e7490;
+    --pal-grupper-soft: #16303a;
+    --pal-grupper-deep: #a3e6f5;
+    --pal-forloeb: #8f88f7;
+    --pal-forloeb-fill: #4f46e5;
+    --pal-forloeb-soft: #25244a;
+    --pal-forloeb-deep: #cbc7ff;
+    --pal-elever: #c084fc;
+    --pal-elever-fill: #9333ea;
+    --pal-elever-soft: #30213f;
+    --pal-elever-deep: #e6cbff;
+    --pal-laerer: #f472b6;
+    --pal-laerer-fill: #be185d;
+    --pal-laerer-soft: #3a1a2b;
+    --pal-laerer-deep: #fbcfe8;
+  }
+  html[data-theme="dark"] body {
+    background: var(--bg);
+    color: var(--ink);
+  }
+  html[data-theme="dark"] .side {
+    background: var(--card);
+  }
+  html[data-theme="dark"] input,
+  html[data-theme="dark"] select,
+  html[data-theme="dark"] textarea {
+    background: var(--bg);
+    color: var(--ink);
+  }
+  html[data-theme="dark"] main section > .page {
+    background: linear-gradient(120deg, color-mix(in srgb, var(--c) 26%, var(--card)) 0%, color-mix(in srgb, var(--c) 10%, var(--card)) 65%, var(--card) 100%);
+  }
+  html[data-theme="dark"] .modal {
+    background-color: rgba(5, 6, 12, 0.6);
+  }
+}
+
+/* Computeren er sat til "reducér bevægelse": animationer og overgange slås (næsten) fra.
+   Pladsernes 3D-/2D-animation starter også slået fra (app.js). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   Designsystem (2.49)
+   Farver: fanens farve (--c) er primær accent · --accent2 er sekundær accent
+   Status: --ok grøn = succes · --warn gul = advarsel · --dangerTx/--danger rød = fare
+   Afstande: 4 · 8 · 12 · 16 · 24 · 32 px (--sp1 … --sp6)
+   Skrift: 11 · 12 · 14 · 16 · 18 · 22 · 28 px (store tavlestørrelser undtaget)
+   Hjørner: 8 · 12 · 20 px (+ rund)
+   Knapper: primær (.b.primary, fyldt) · sekundær (.b / .b.soft, hvid med kant) · tekstknap (.b.ghost)
+   .fun, .save og .show er gamle navne for primær · .danger farver teksten rød · .big/.sm er størrelser
+   ============================================================ */
+:root {
+  --sp1: 4px; --sp2: 8px; --sp3: 12px; --sp4: 16px; --sp5: 24px; --sp6: 32px;
+}
+.b.fun, .b.save, .b.show {
+  background: var(--fill, var(--c));
+  color: var(--onFill, #fff);
+  border-color: transparent;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--c) 30%, transparent);
+}
+.b.soft, .b.save.soft, .b.show.soft {
+  background: var(--card);
+  border-color: var(--line2);
+  color: var(--deep, var(--ink));
+  box-shadow: none;
+}
+.b.soft:hover { background: var(--soft); }
+
+
+/* kun for skærmlæsere (overskrifter, der giver siden en rigtig rækkefølge) – 2.52 */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

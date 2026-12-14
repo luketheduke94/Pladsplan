@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Sikkerhedsregler: kun programmets egen kode må køre, og der må kun hentes fra de kendte
+         tjenester (nyheder, vejr, skolens skemaer, Google Docs-links). Ingen kode udefra. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; manifest-src 'self'; worker-src 'self'; script-src 'wasm-unsafe-eval' {{csphashes}}; style-src 'unsafe-inline'; img-src 'self' data: blob: https://thlang.dk; font-src data:; media-src data: blob:; frame-src 'self' blob: data: about:; connect-src https://luketheduke94.github.io https://www.dr.dk https://feeds.bbci.co.uk https://raw.githubusercontent.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://docs.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Klassehjælper</title>
+    <style>{{css:base}}</style>
+    <style>{{css:style}}</style>
+    <style>{{css:theme}}</style>
+  </head>
+  <body>
+    <div class="app">
+      <!-- ============ SIDEMENU ============ -->
+      <aside class="side">
+        <div class="logo">
+          <span class="logo-mark">🎒</span>
+          <div><b>Klassehjælper</b><small>til undervisningen</small></div>
+        </div>
+
+        <div class="ctx">
+          <span class="ctx-label">Klasse</span>
+          <div class="ctx-row">
+            <select id="classSel" aria-label="Vælg klasse"></select>
+            <details class="menu" id="mClass">
+              <summary class="icon-btn" title="Klassen">⋯</summary>
+              <div class="menu-pop left">
+                <div class="hint">Navn på klassen</div>
+                <div class="pad">
+                  <input type="text" id="className" placeholder="Klassens navn" />
+                </div>
+                <div class="sep"></div>
+                <button id="btnAddClass">➕ Ny klasse</button>
+                <button id="btnDelClass" class="danger">🗑 Slet klassen</button>
+              </div>
+            </details>
+          </div>
+          <div class="cls-chips" id="classChips"></div>
+          <button class="abs-btn" id="btnAbsent" hidden></button>
+          <button class="icon-btn" id="btnSearch" title="Søg i Klassehjælper (Ctrl+F)" aria-label="Søg i Klassehjælper">🔍</button>
+        </div>
+
+        <nav id="tabs">
+          <button data-t="timen" class="on">
+            <span class="ico"><svg class="tavle-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 24l-3 6M23 24l3 6" stroke="#9a6233" stroke-width="2.4" stroke-linecap="round"/><rect x="2.5" y="4" width="27" height="20" rx="2.5" fill="#2f6b4f" stroke="#9a6233" stroke-width="2.6"/><path d="M7.5 10h10M7.5 14h14M7.5 18h7" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".92"/><rect x="20" y="20.4" width="5.5" height="1.8" rx=".9" fill="#f4f1e8"/></svg></span
+            ><span class="txt"><b>I timen</b><small>Dashboard med moduler</small></span>
+          </button>
+          <button data-t="pladser">
+            <span class="ico">🪑</span
+            ><span class="txt"><b>Pladser</b><small>Pladsplanlæggeren</small></span>
+          </button>
+          <button data-t="grupper">
+            <span class="ico">👥</span
+            ><span class="txt"><b>Grupper</b><small>Faste grupper og makkere</small></span>
+          </button>
+          <button data-t="forloeb">
+            <span class="ico">🗺️</span
+            ><span class="txt"><b>Forløb</b><small>Visuel forløbsplan</small></span>
+          </button>
+          <button data-t="elever">
+            <span class="ico">🧑‍🎓</span
+            ><span class="txt"><b>Elever</b><small>Klassens navne</small></span>
+          </button>
+        </nav>
+
+        <div class="side-foot">
+          <div id="fileStatus" class="file-status"></div>
+          <button class="b show sm app-btn" id="btnInstall" hidden title="Installér Klassehjælper som en app på computeren – eget vindue og ikon, virker uden internet">📲 Installér som app</button>
+          <button class="ver-link" id="btnWhatsNew" title="Se hvad der er nyt">Version <span id="khVer"></span> · Hvad er nyt?</button>
+          <div class="foot-row">
+            <button class="b ghost" id="btnUndo" title="Fortryd (Ctrl+Z)">↶ Fortryd</button>
+            <button class="b ghost" id="btnSettings" title="Indstillinger: faner, moduler, guide og eksempelklasse">⚙️</button>
+            <details class="menu" id="mFile">
+              <summary class="b ghost">📁 Fil</summary>
+              <div class="menu-pop up">
+                <button id="btnFileCreate">💾 Gem mine data på computeren</button>
+                <button id="btnFileOpen">📂 Åbn mine data</button>
+                <div class="hint" id="fileHint"></div>
+                <details class="adv">
+                  <summary>Avanceret</summary>
+                  <button id="btnSave">⬇️ Download en sikkerhedskopi</button>
+                  <label
+                    >📂 Indlæs en sikkerhedskopi<input type="file" id="fileOpen" accept=".json" hidden
+                  /></label>
+                  <button id="btnFileBack" hidden>🌐 Gem i browseren i stedet</button>
+                  <button id="btnUndoRestore" hidden title="Gå tilbage til dine data fra før den seneste indlæsning">↶ Fortryd indlæsningen</button>
+                </details>
+              </div>
+            </details>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ============ INDHOLD ============ -->
+      <div class="content">
+        <main>
+          <!-- I TIMEN -->
+          <section id="s-timen" class="on">
+            <header class="page">
+              <span class="pico"><svg class="tavle-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 24l-3 6M23 24l3 6" stroke="#9a6233" stroke-width="2.4" stroke-linecap="round"/><rect x="2.5" y="4" width="27" height="20" rx="2.5" fill="#2f6b4f" stroke="#9a6233" stroke-width="2.6"/><path d="M7.5 10h10M7.5 14h14M7.5 18h7" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".92"/><rect x="20" y="20.4" width="5.5" height="1.8" rx=".9" fill="#f4f1e8"/></svg></span>
+              <div class="ptitle">
+                <h1>I timen</h1>
+                <p id="todayLabel"></p>
+              </div>
+              <div class="pact">
+                <button class="b soft" id="btnDashEdit" hidden></button>
+                <button class="b soft" id="btnNewLesson" title="Klar til næste time: ny runde i Hvem tager ordet, fluebenene i Dagens program fjernes, og timeren nulstilles. Kan fortrydes.">🔄 Ny time</button>
+                <button class="b soft" id="btnTv" title="Åbn tavlen i et ekstra vindue, som du lægger på smartboardet. Så styrer du den herfra, mens du arbejder videre.">🖥️ Tavlevindue</button>
+                <button class="b show big" id="btnBoard">📺 Vis på tavlen</button>
+              </div>
+            </header>
+            <div class="sk-now" id="skemaNow" hidden></div>
+            <h2 class="sr-only">Moduler i timen</h2>
+            <div class="dash-pick" id="dashPick"></div>
+            <div class="dash" id="dash"></div>
+          </section>
+
+          <!-- PLADSER -->
+          <section id="s-pladser">
+            <div class="tv-only tv-bar"><button class="b show" data-tvadd="plads">📺 Vis denne uges pladsplan på tavlen</button></div>
+            <div class="pp-tools"><button class="b soft sm" data-bordkort title="Navneskilte til bordene ud fra denne uges pladsplan">🪧 Bordkort</button></div>
+            <div id="ppHost">
+              <div id="ppLoading" class="center" style="padding: 80px 0">
+                <div class="spinner"></div>
+                <b>Starter pladsplanlæggeren …</b>
+              </div>
+            </div>
+          </section>
+
+          <!-- GRUPPER -->
+          <section id="s-grupper">
+            <header class="page">
+              <span class="pico">👥</span>
+              <div class="ptitle">
+                <h1>Grupper</h1>
+                <p>Faste grupper med roller og makkerpar uden gentagelser.</p>
+              </div>
+              <div class="pact">
+                <div class="seg" id="grpSeg">
+                  <button data-g="groups" class="on">👥 Faste grupper</button
+                  ><button data-g="pairs">🃏 Makkerkort</button>
+                </div>
+              </div>
+            </header>
+            <div id="grpBody"></div>
+          </section>
+
+          <!-- FORLØB -->
+          <section id="s-forloeb">
+            <div id="flBody"></div>
+          </section>
+
+
+          <!-- ELEVER -->
+          <section id="s-elever">
+            <header class="page">
+              <span class="pico">🧑‍🎓</span>
+              <div class="ptitle">
+                <h1>Elever</h1>
+                <p>Her skriver du klassens navne – ét pr. linje. Pladser, Grupper og I timen henter dem herfra.</p>
+              </div>
+              <div class="pact">
+                <label class="b soft" style="cursor: pointer"
+                  >📥 Hent fra fil<input
+                    type="file"
+                    id="fileNames"
+                    accept=".xlsx,.csv,.tsv,.txt,.json,.docx"
+                    hidden
+                /></label>
+              </div>
+            </header>
+            <h2 class="sr-only">Klassens navne og overblik</h2>
+            <div class="grid2">
+              <div class="card">
+                <textarea
+                  id="names"
+                  spellcheck="false"
+                  placeholder="Anna&#10;Bo&#10;Kim"
+                ></textarea>
+                <div class="card-foot">
+                  <span class="badge" id="nameCount"></span>
+                  <button class="b ghost" id="btnSort">🔤 Sortér alfabetisk</button>
+                </div>
+              </div>
+              <div class="card">
+                <h3>Hent navne fra en fil</h3>
+                <p class="help">
+                  Du kan hente navnene fra et regneark (.xlsx eller .csv), et Word-dokument eller en
+                  sikkerhedskopi fra
+                  <b>Pladsplanlæggeren</b> (.json). Navnene skal stå i den første kolonne eller én
+                  pr. linje.
+                </p>
+                <h3 style="margin-top: 18px">Dine data</h3>
+                <p class="help">
+                  Dine data gemmes på din egen computer – i browseren eller i en fil, du vælger
+                  under 📁 Fil. Klassens elevoplysninger sendes ikke til nogen. Navne, fravær og hvem der har haft
+                  ordet er personoplysninger, så brug kun programmet på din egen computer.
+                  Gammel historik ryddes op af sig selv. Læs mere under 🔒 Privatliv.
+                </p>
+                <button class="b soft" data-act="privacy">🔒 Privatliv og sletning</button>
+              </div>
+            </div>
+            <div class="card" id="elevOverblik" style="margin-top: 16px"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- tavlevisning -->
+    <div id="board">
+      <div class="bd-top">
+        <b id="bdTitle"></b>
+        <span class="bd-clock" id="bdClock"></span>
+        <div class="sp"></div>
+        <div class="seg bd-pick" id="bdPick"></div>
+        <div class="bd-view">
+          <button class="icon-btn" id="bdSmaller" title="Mindre tekst (−)" aria-label="A− mindre tekst">A−</button>
+          <button class="icon-btn" id="bdBigger" title="Større tekst (+)" aria-label="A+ større tekst">A+</button>
+          <button class="icon-btn" id="bdHc" title="Projektor-kontrast: stærkere farver og tydeligere tekst (K)" aria-label="Projektor-kontrast">🔆</button>
+        </div>
+        <div class="bd-tools">
+          <button class="icon-btn" id="bdInk" title="Tegn på tavlen (D)" aria-label="Tegn på tavlen" aria-pressed="false">✏️</button>
+          <button class="icon-btn" id="bdSpot" title="Lyskegle: mørklæg resten (L)" aria-label="Lyskegle" aria-pressed="false">🔦</button>
+          <button class="icon-btn" id="bdCover" title="Afdæk linje for linje (G)" aria-label="Afdæk" aria-pressed="false">🪟</button>
+        </div>
+        <button class="icon-btn" id="bdKeysBtn" title="Tastaturgenveje (?)" aria-label="Tastaturgenveje">⌨️</button>
+        <button class="icon-btn" id="bdFull" title="Fuld skærm (F)" aria-label="Fuld skærm">⛶</button>
+        <button class="icon-btn" id="bdClose" title="Luk (Esc)" aria-label="Luk tavlen">✕</button>
+      </div>
+      <div class="bd-grid" id="bdGrid"></div>
+    </div>
+    <div id="modal"><div class="modal-card" id="modalCard"></div></div>
+    <div id="toast" aria-live="polite" aria-atomic="false"></div>
+    <input type="file" id="shFile" accept=".kh-forloeb,application/json" hidden aria-label="Åbn delt forløb">
+    <div id="skemaBanner" class="sk-banner" role="status" hidden></div>
+    <div id="printArea"></div>
+
+    <script type="text/plain" id="pdfjsSrc" data-gz data-esm="__khPdfjs">{{raw:pdfjs.gz.b64}}</script>
+    <script type="text/plain" id="pdfWorkerSrc" data-gz data-esm="pdfjsWorker">{{raw:pdfworker.gz.b64}}</script>
+    <script type="text/plain" id="ppSrc" data-gz>{{raw:pladsplan.gz.b64}}</script>
+    <script type="text/plain" id="ppThemeSrc">{{raw:pp-theme.css}}</script>
+    <script>{{js:config}}</script>
+    <script>{{js:fejllog}}</script>
+    <script>{{js:tavle-pre}}</script>
+    <script>{{js:tema}}</script>
+    <script>{{js:core}}</script>
+    <script>{{js:fravaer}}</script>
+    <script>{{js:lager}}</script>
+    <script>{{js:idblager}}</script>
+    <script>{{js:validering}}</script>
+    <script>{{js:krypto}}</script>
+    <script>{{js:ferie}}</script>
+    <script>{{js:timen}}</script>
+    <script>{{js:grupper}}</script>
+    <script>{{js:historik}}</script>
+    <script>{{js:parse}}</script>
+    <script>{{js:forloeb}}</script>
+    <script>{{js:faellesmaal}}</script>
+    <script>{{js:forloeb-grupper}}</script>
+    <script>{{js:overblik}}</script>
+    <script>{{js:privatliv}}</script>
+    <script>{{js:app}}</script>
+    <script>{{js:dukse}}</script>
+    <script>{{js:moduler}}</script>
+    <script>{{js:qrkode-lib}}</script>
+    <script>{{js:qr}}</script>
+    <script>{{js:laekkert}}</script>
+    <script>{{js:paaskeaeg}}</script>
+    <script>{{js:quiz}}</script>
+    <script>{{js:quizbyg}}</script>
+    <script>{{js:samspil}}</script>
+    <script>{{js:ocr}}</script>
+    <script>{{js:skema}}</script>
+    <script>{{js:lektion}}</script>
+    <script>{{js:cl}}</script>
+    <script>{{js:tavlevaerk}}</script>
+    <script>{{js:fag}}</script>
+    <script>{{js:deling}}</script>
+    <script>{{js:tavlevindue}}</script>
+    <script>{{js:pladser}}</script>
+    <script>{{js:opstart}}</script>
+    <script>{{js:start}}</script>
+  </body>
+</html>

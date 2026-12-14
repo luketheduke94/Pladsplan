@@ -1,0 +1,1342 @@
+
+/* ============================================================
+   Forslag A – "Farverig": lyst, legende, med sidemenu.
+   Hver fane har sin egen farve (--c) og en lys baggrund (--soft).
+   ============================================================ */
+:root {
+  --bg: #f6f4fd;
+  --card: #ffffff;
+  --ink: #272340;
+  --ink2: #4c4766;
+  --muted: #6b6580;
+  --line: #ebe7f6;
+  --line2: #ddd7ef;
+  --c: #7c5cff;
+  --soft: #f1ecff;
+  --accent: #7c5cff;
+  --accentSoft: #efe9ff;
+  --grad: linear-gradient(135deg, #7c5cff 0%, #ff6fb1 100%);
+  --fun: linear-gradient(135deg, #ff9f43 0%, var(--accent2) 100%);
+  --ok: #138a5e;
+  --okBg: #e5f8ef;
+  --okLine: #bfeed8;
+  --dangerTx: #d4405b;
+  --dangerBg: #ffecef;
+  --dangerLine: #ffcbd5;
+  --warn: #a16207;
+  --warnBg: #fef6d8;
+  --warnLine: #f6e2a0;
+  --accent2: #c2410c;
+  --accent2Soft: #fff1e8;
+  --accent2Deep: #9a3412;
+  --info: #3466c2;
+  --infoBg: #eaf2ff;
+  --infoLine: #cadeff;
+  --shadow: 0 1px 2px rgba(39, 35, 64, 0.05), 0 8px 24px rgba(39, 35, 64, 0.06);
+  --r: 16px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family:
+    "Nunito",
+    "Segoe UI Variable",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+b,
+.strong {
+  font-weight: 700;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: var(--ink);
+}
+
+/* ---------- layout ---------- */
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+.side {
+  width: 250px;
+  flex: none;
+  background: var(--card);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+}
+main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 32px 40px;
+}
+#shBar {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+#shBar:not(:empty) {
+  padding-top: 16px;
+}
+section {
+  display: none;
+  animation: fade 0.25s ease;
+}
+section.on {
+  display: block;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---------- logo og kontekst ---------- */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+}
+.logo-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--grad);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  box-shadow: 0 6px 16px rgba(124, 92, 255, 0.35);
+}
+.logo b {
+  display: block;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.logo small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ctx {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ctx-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.ctx-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.ctx-row select {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: var(--card);
+  font-weight: 700;
+  border-radius: 12px;
+  padding: 8px 8px;
+}
+
+/* ---------- navigation ---------- */
+#tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#tabs button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  background: none;
+  padding: 8px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+#tabs button:hover {
+  background: var(--bg);
+}
+#tabs .ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  background: color-mix(in srgb, var(--c) 14%, var(--card));
+  flex: none;
+  transition: transform 0.15s;
+}
+#tabs .txt b {
+  display: block;
+  font-size: 14px;
+}
+#tabs .txt small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+#tabs button.on {
+  background: color-mix(in srgb, var(--c) 12%, var(--card));
+}
+#tabs button.on .ico {
+  background: var(--fill, var(--c));
+  transform: scale(1.05);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--c) 40%, transparent);
+}
+#tabs button.on .txt b {
+  color: color-mix(in srgb, var(--c) 75%, black);
+}
+.side-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.foot-row {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+/* ---------- sidehoved ---------- */
+.page {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.pico {
+  width: 54px;
+  height: 54px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  background: var(--fill, var(--c));
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.ptitle {
+  flex: 1;
+  min-width: 220px;
+}
+.ptitle h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+.ptitle p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+.pact {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* ---------- kort ---------- */
+.card {
+  background: var(--card);
+  border-radius: var(--r);
+  padding: 16px 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+}
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.grid2 > .card {
+  margin-bottom: 0;
+}
+.card-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: var(--soft);
+  color: color-mix(in srgb, var(--c) 70%, black);
+}
+.help {
+  color: var(--muted);
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 12px;
+}
+.empty {
+  text-align: center;
+  padding: 40px 24px;
+  color: var(--muted);
+}
+.center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+
+/* ---------- knapper ---------- */
+.b {
+  border: 1px solid var(--line2);
+  background: var(--card);
+  border-radius: 12px;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink2);
+  white-space: nowrap;
+  transition:
+    transform 0.1s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+.b:hover {
+  background: var(--bg);
+}
+.b:active {
+  transform: scale(0.97);
+}
+.b:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.b.primary {
+  background: var(--fill, var(--c));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.b.primary:hover {
+  filter: brightness(1.05);
+}
+.b.soft {
+  background: var(--soft);
+  border-color: transparent;
+  color: color-mix(in srgb, var(--c) 75%, black);
+}
+.b.fun {
+  background: var(--fun);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(255, 94, 138, 0.35);
+}
+.b.ghost {
+  border-color: transparent;
+  background: none;
+}
+.b.ghost:hover {
+  background: var(--bg);
+}
+.b.danger {
+  color: var(--dangerTx);
+}
+.b.big {
+  font-size: 16px;
+  padding: 12px 24px;
+  border-radius: 12px;
+}
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid var(--line2);
+  background: var(--card);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 16px;
+  color: var(--ink2);
+  list-style: none;
+  flex: none;
+}
+.icon-btn:hover {
+  background: var(--bg);
+}
+input[type="text"],
+input[type="number"],
+input[type="search"],
+select,
+textarea {
+  border: 1.5px solid var(--line2);
+  border-radius: 12px;
+  padding: 8px 8px;
+  background: var(--card);
+  font-size: 14px;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent);
+}
+input[type="number"] {
+  width: 72px;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--c);
+}
+textarea {
+  width: 100%;
+  height: 420px;
+  line-height: 1.6;
+  resize: vertical;
+}
+textarea.short {
+  height: 120px;
+}
+#search {
+  width: 120px;
+  border-radius: 20px;
+}
+.pact .seg {
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.pact .seg button.on {
+  background: var(--fill, var(--c));
+  color: #fff;
+}
+
+/* ---------- segmenter ---------- */
+.seg {
+  display: inline-flex;
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.seg button,
+.seg label {
+  border: none;
+  background: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.seg button:hover {
+  background: var(--card);
+}
+.seg button.on {
+  background: var(--card);
+  color: color-mix(in srgb, var(--c) 80%, black);
+  box-shadow: 0 2px 6px rgba(39, 35, 64, 0.1);
+}
+.seg.mini button {
+  padding: 4px 8px;
+}
+
+/* ---------- menuer ---------- */
+details.menu {
+  position: relative;
+  display: inline-block;
+}
+details.menu > summary {
+  list-style: none;
+}
+details.menu > summary::-webkit-details-marker {
+  display: none;
+}
+.menu-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(39, 35, 64, 0.16);
+  padding: 8px;
+  min-width: 230px;
+  z-index: 40;
+  animation: pop 0.14s ease;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.menu-pop.left {
+  left: 0;
+  right: auto;
+}
+.menu-pop.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: auto;
+}
+.menu-pop button,
+.menu-pop label {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 8px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+.menu-pop .b {
+  width: auto;
+}
+.menu-pop button:hover,
+.menu-pop label:hover {
+  background: var(--bg);
+}
+.menu-pop .sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 2px;
+}
+.menu-pop .danger {
+  color: var(--dangerTx);
+}
+.menu-pop .hint {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 8px 8px;
+}
+.menu-pop .pad {
+  padding: 0 8px 8px;
+}
+.menu-pop .pad input {
+  width: 100%;
+}
+#mFurn.on > summary {
+  background: var(--fill, var(--c));
+  color: #fff;
+}
+
+/* ---------- felter, paneler ---------- */
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.fields {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin: 8px 0 4px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.sp {
+  flex: 1;
+}
+
+/* ---------- gitter ---------- */
+#freeBox {
+  min-width: 680px;
+  max-width: 1000px;
+  touch-action: none;
+  user-select: none;
+}
+.grid {
+  display: inline-grid;
+  gap: 4px;
+  user-select: none;
+  touch-action: none;
+}
+.cell {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1.5px dashed #e3def2;
+  cursor: pointer;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5b4b2b;
+  font-weight: 800;
+  flex-direction: column;
+  line-height: 1.05;
+  transition: transform 0.08s;
+}
+.cell:hover {
+  transform: scale(1.08);
+}
+.cell.seat {
+  background: #ffd6a5;
+  border: 1.5px solid #f3b673;
+}
+.cell.sel {
+  outline: 2.5px solid var(--c);
+  outline-offset: -1px;
+  box-shadow: inset 0 0 0 30px color-mix(in srgb, var(--c) 18%, transparent);
+}
+.cell.target {
+  outline: 2.5px dashed var(--c);
+  outline-offset: -1px;
+}
+
+/* ---------- regler ---------- */
+.switch {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.switch:last-child {
+  border-bottom: none;
+}
+.switch input {
+  display: none;
+}
+.switch i {
+  flex: none;
+  width: 40px;
+  height: 23px;
+  border-radius: 20px;
+  background: #ddd8ea;
+  position: relative;
+  transition: background 0.2s;
+  margin-top: 2px;
+}
+.switch i::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: left 0.2s;
+}
+.switch input:checked + i {
+  background: var(--fill, var(--c));
+}
+.switch input:checked + i::after {
+  left: 20px;
+}
+.switch b {
+  display: block;
+}
+.switch small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.switch select.mini {
+  margin-top: 8px;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.pills {
+  margin-top: 8px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--soft);
+  border-radius: 20px;
+  padding: 4px 8px 4px 12px;
+  margin: 4px 4px 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pill button {
+  border: none;
+  background: rgba(255, 255, 255, 0.8);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+}
+.pill button:hover {
+  color: var(--dangerTx);
+}
+.pill a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* ---------- uger ---------- */
+
+/* ---------- beskeder ---------- */
+.warnbox,
+.okbox,
+.infobox {
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  font-size: 14px;
+  border: 1px solid;
+}
+.warnbox {
+  background: var(--dangerBg);
+  border-color: var(--dangerLine);
+  color: var(--dangerTx);
+}
+.okbox {
+  background: var(--okBg);
+  border-color: var(--okLine);
+  color: var(--ok);
+}
+.infobox {
+  background: var(--infoBg);
+  border-color: var(--infoLine);
+  color: var(--info);
+}
+#toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 60;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#toast > div {
+  box-shadow: 0 10px 28px rgba(39, 35, 64, 0.16);
+  animation: pop 0.2s ease;
+  margin: 0;
+}
+
+/* ---------- se plan ---------- */
+#v2d {
+  overflow-x: auto;
+  background: var(--card);
+  border-radius: var(--r);
+  padding: 8px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+}
+#v2d svg,
+#vGroups svg {
+  width: 100%;
+  min-width: 760px;
+  height: auto;
+  display: block;
+}
+#swapTip {
+  margin: 8px 4px;
+}
+#v3d {
+  height: 66vh;
+  min-height: 380px;
+  position: relative;
+  border-radius: var(--r);
+  overflow: hidden;
+  display: none;
+  box-shadow: var(--shadow);
+}
+table.list {
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 14px;
+}
+table.list td,
+table.list th {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px;
+  text-align: left;
+}
+table.list th {
+  font-size: 12px;
+  color: var(--ink2);
+  background: var(--soft);
+}
+
+/* ---------- tavle og tilfældig ---------- */
+#board {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 50;
+  display: none;
+  flex-direction: column;
+  padding: 12px 24px;
+}
+#board .top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#board h2 {
+  font-size: 28px;
+  margin: 0;
+  flex: 1;
+}
+#rnd {
+  position: fixed;
+  inset: 0;
+  /* ingen sløring (backdrop-filter) – den er tung på svage skolecomputere; lidt mørkere i stedet */
+  background: rgba(39, 35, 64, 0.45);
+  z-index: 55;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+#printArea {
+  display: none;
+}
+
+/* ---------- små skærme ---------- */
+@media (max-width: 900px) {
+  .app {
+    flex-direction: column;
+  }
+  .side {
+    width: auto;
+    height: auto;
+    position: static;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .ctx {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .ctx-row {
+    flex: 1;
+    min-width: 140px;
+    margin: 0;
+  }
+  .ctx-label {
+    display: none;
+  }
+  #tabs {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  #tabs button {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 8px;
+    min-width: 72px;
+  }
+  #tabs .txt small {
+    display: none;
+  }
+  #tabs .txt b {
+    font-size: 12px;
+    text-align: center;
+  }
+  .side-foot {
+    flex-direction: row;
+    align-items: center;
+  }
+  main {
+    padding: 16px 12px 32px;
+  }
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+  textarea {
+    height: 280px;
+  }
+  .pico {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+  .ptitle h1 {
+    font-size: 22px;
+  }
+  #v2d svg,
+  #vGroups svg {
+    min-width: 1000px;
+  }
+  #board h2 {
+    font-size: 18px;
+  }
+  .menu-pop.up {
+    bottom: auto;
+    top: calc(100% + 6px);
+    right: 0;
+    left: auto;
+  }
+}
+@media print {
+  body {
+    background: var(--card);
+  }
+  .app,
+  #board,
+  #rnd,
+  #toast {
+    display: none !important;
+  }
+  #printArea {
+    display: block;
+  }
+}
+
+/* Markeringslinjen har fast højde, så gitteret ikke flytter sig, mens man trækker. */
+#selSlot {
+  height: 62px;
+  min-height: 0 !important;
+}
+
+/* ---------- Lokale: studie med værktøjsbjælke i siden (fra forslag B) ---------- */
+.chip {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: var(--soft);
+  color: var(--ink2);
+}
+.seg.vertical {
+  flex-direction: column;
+  gap: 4px;
+}
+.seg.vertical button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  font-size: 18px;
+  padding: 0;
+  background: var(--card);
+  border-radius: 12px;
+  color: var(--ink2);
+}
+.seg.vertical button.on {
+  background: var(--fill, var(--c));
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--c) 40%, transparent);
+}
+.seg.vertical button:hover {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent);
+}
+.menu-pop.side {
+  left: calc(100% + 10px);
+  top: 0;
+  right: auto;
+}
+.canvas {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .seg.vertical {
+    flex-direction: row;
+  }
+  .menu-pop.side {
+    left: 0;
+    top: calc(100% + 8px);
+  }
+}
+
+/* Statistik: rejse, varmekort og venskabsnet */
+#vStats a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 650;
+}
+
+/* lukkede menuer fylder ikke (ellers kan de gøre siden bredere end en telefonskærm) */
+details.menu:not([open]) > .menu-pop {
+  display: none;
+}
+@media (max-width: 700px) {
+  .foot-row {
+    flex-wrap: wrap;
+  }
+  .menu-pop {
+    max-width: calc(100vw - 24px);
+  }
+  .ctx .menu-pop.left {
+    left: auto;
+    right: 0;
+  }
+}
+
+/* ================= MOBIL (telefon, op til 700 px) =================
+   Sidemenuen bliver til en kompakt topbjælke: logo, klasse, fravær og knapper på én linje,
+   fanerne i en vandret række nedenunder. Sidehovederne bliver mindre. */
+@media (max-width: 700px) {
+  .side {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "logo ctx foot"
+      "tabs tabs tabs";
+    align-items: center;
+    gap: 8px 8px;
+    padding: 8px 8px 4px;
+  }
+  .side .logo {
+    grid-area: logo;
+    margin: 0;
+    padding: 0;
+  }
+  .side .logo > div {
+    display: none;
+  }
+  .side .logo-mark {
+    width: 34px;
+    height: 34px;
+    font-size: 22px;
+  }
+  .side .ctx {
+    grid-area: ctx;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    min-width: 0;
+  }
+  .side .ctx-row {
+    min-width: 0;
+    flex: 1;
+  }
+  .side .ctx-row select {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 8px;
+  }
+  .side .cls-chips {
+    display: none;
+  }
+  .abs-btn {
+    flex: none;
+    width: auto;
+    padding: 4px 8px;
+    min-height: 34px;
+  }
+  .abs-btn .ab-t small {
+    display: none;
+  }
+  .abs-btn:not(.has) .ab-t {
+    display: none;
+  }
+  .abs-btn.has .ab-t b {
+    font-size: 12px;
+  }
+  .side-foot {
+    grid-area: foot;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .side-foot .file-status,
+  .side-foot .ver-link {
+    display: none;
+  }
+  .foot-row {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .foot-row .b {
+    padding: 8px 8px;
+    min-height: 34px;
+  }
+  #btnUndo,
+  #mFile > summary {
+    font-size: 0;
+  }
+  #btnUndo::before {
+    content: "↶";
+    font-size: 18px;
+  }
+  #mFile > summary::before {
+    content: "📁";
+    font-size: 16px;
+  }
+  .menu-pop.up {
+    bottom: auto;
+    top: calc(100% + 6px);
+    right: 0;
+    left: auto;
+  }
+  #tabs {
+    grid-area: tabs;
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 4px;
+    margin: 0;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  #tabs::-webkit-scrollbar {
+    display: none;
+  }
+  #tabs button {
+    flex: none;
+    flex-direction: row;
+    gap: 4px;
+    padding: 8px 8px;
+    min-height: 0;
+    border-radius: 999px;
+  }
+  #tabs button .ico {
+    width: 22px;
+    height: 22px;
+    font-size: 16px;
+  }
+  #tabs button .txt small {
+    display: none;
+  }
+  #tabs button .txt b {
+    font-size: 14px;
+  }
+  /* sidehoveder */
+  header.page {
+    padding: 8px 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  header.page .pico {
+    display: none;
+  }
+  header.page h1 {
+    font-size: 22px;
+  }
+  header.page .ptitle p {
+    font-size: 12px;
+  }
+  header.page .pact {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  main {
+    padding: 8px !important;
+  }
+  .card {
+    padding: 12px;
+  }
+  /* beskeder fylder mindre */
+  #toast {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-width: none;
+  }
+}
+@media (max-width: 700px) {
+  .side .ctx .ctx-row {
+    flex: 1 1 auto;
+    min-width: 110px;
+  }
+  .side .ctx .abs-btn {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 46%;
+  }
+}
+@media (max-width: 700px) {
+  #dashPick {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  #dashPick::-webkit-scrollbar {
+    display: none;
+  }
+  #dashPick .dp-chip,
+  #dashPick .dp-lbl {
+    flex: none;
+  }
+  .side .ctx .abs-btn {
+    min-height: 34px;
+    height: 34px;
+  }
+}
+.app-btn {
+  width: 100%;
+  margin-bottom: 8px;
+}
+@media (max-width: 700px) {
+  .app-btn {
+    display: none !important;
+  }
+}
+
+/* lave skærme (fx appen i fuld skærm): fanerne ruller, så Fortryd, ⚙️ og Fil altid kan ses nederst */
+@media (min-width: 701px) {
+  .side {
+    height: 100vh;
+    height: 100dvh;
+  }
+  #tabs {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+@media (min-width: 701px) and (max-height: 760px) {
+  .side {
+    padding: 12px 12px;
+    gap: 8px;
+  }
+  #tabs .txt small {
+    display: none;
+  }
+  #tabs button {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+/* i den installerede app og i fuld skærm er der ingen grund til at vise "Installér som app" */
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: window-controls-overlay) {
+  #btnInstall {
+    display: none !important;
+  }
+}
+/* hvis appen stadig har knapperne oven i siden (ældre installation), lægges siden under dem */
+@media (display-mode: window-controls-overlay) {
+  body {
+    padding-top: env(titlebar-area-height, 32px);
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(titlebar-area-height, 33px);
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    z-index: 100;
+    app-region: drag;
+    -webkit-app-region: drag;
+  }
+  .side {
+    top: env(titlebar-area-height, 33px);
+    height: calc(100dvh - env(titlebar-area-height, 33px));
+  }
+}
+.modal-card:focus, #board:focus { outline: none; }
+
+/* tydelig fokusmarkering, når man bruger tastaturet (ikke ved klik med musen) */
+:where(button, a, summary, [tabindex], .b, .icon-btn, .chip-btn):focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+[data-theme="dark"] :where(button, a, summary, [tabindex], .b, .icon-btn, .chip-btn, input, select, textarea):focus-visible {
+  outline-color: #93c5fd;
+}
+.modal-card:focus-visible,
+#board:focus-visible {
+  outline: none;
+}
+.persist-bar {
+  position: fixed;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  z-index: 200;
+  max-width: min(720px, 94vw);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
