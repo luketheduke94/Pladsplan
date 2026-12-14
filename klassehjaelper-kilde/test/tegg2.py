@@ -16,10 +16,10 @@ async def main():
     await pg.evaluate("DB.guideDone=true;try{closeModal()}catch(e){};cls().name='6.A';cls().students=['Alba','Bertram'];save();renderAll();showTab('timen')")
     # Hogwarts
     await pg.evaluate("(()=>{const d=document.getElementById('className').closest('details'); if(d) d.open=true})()")  # OPEN_CN: klassens navn ligger i ⋯
-    await pg.fill('#className','Hogwarts'); await pg.wait_for_timeout(900)
+    await pg.evaluate("(v=>{const e=document.getElementById('className'); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}))})('Hogwarts')"); await pg.wait_for_timeout(900)
     ok('klassen kaldes "Hogwarts": husfarver og "10 point til …!"', await pg.evaluate("document.body.classList.contains('egg-hog')") and '10 point til' in await pg.inner_text('#toast'))
     await pg.evaluate("(()=>{const d=document.getElementById('className').closest('details'); if(d) d.open=true})()")  # OPEN_CN: klassens navn ligger i ⋯
-    await pg.fill('#className','6.A'); await pg.evaluate("document.body.classList.remove('egg-hog')")
+    await pg.evaluate("(v=>{const e=document.getElementById('className'); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}))})('6.A')"); await pg.evaluate("document.body.classList.remove('egg-hog')")
     # beregninger
     ok('påskedag 2027 = 28. marts, fastelavn = 7. februar', await pg.evaluate("[ymd(easterSunday(2027)), ymd(fastelavn(2027)), ymd(fastelavn(2026))]")==['2027-03-28','2027-02-07','2026-02-15'])
     ok('sidste skoledag før sommerferien 2027 = fredag 25. juni (ferieplanen)', await pg.evaluate("lastSchoolDayBeforeSummer(2027)")=='2027-06-25', await pg.evaluate("lastSchoolDayBeforeSummer(2027)"))
@@ -58,7 +58,7 @@ async def main():
     await pg.clock.set_system_time(datetime.datetime(2026,11,13,10,0,0))
     await pg.evaluate("openBoard('timer')"); await pg.wait_for_timeout(300)
     await pg.evaluate("(()=>{const d=document.getElementById('className').closest('details'); if(d) d.open=true})()")  # OPEN_CN: klassens navn ligger i ⋯
-    await pg.fill('#className','Hogwarts'); await pg.wait_for_timeout(900)
+    await pg.evaluate("(v=>{const e=document.getElementById('className'); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}))})('Hogwarts')"); await pg.wait_for_timeout(900)
     ok('slået fra: ingen kat og ingen husfarver', await pg.query_selector('#board .egg-cat') is None and not await pg.evaluate("document.body.classList.contains('egg-hog')"))
     ok('ingen JS-fejl', not errs, errs)
     print(f"RESULTAT {sum(R)} / {len(R)}"); await b.close()
