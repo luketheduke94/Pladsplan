@@ -221,8 +221,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.57.0";
+const KH_VERSION = "2.58.0";
 const KH_NEWS = [
+  [
+    "2.58.0",
+    "december 2026",
+    [
+      "🖼️ Tavle-tema til forløbet: under ⋯ i et forløb kan tavlen få temaet Western, Rummet eller Middelalder og vikinger. Temaet kommer af sig selv, når en lektion fra forløbet startes, eller skemaet viser holdet. Kun overskrifterne får temaets skrift – resten er lige så læsbart som før.",
+    ],
+  ],
   [
     "2.57.0",
     "december 2026",

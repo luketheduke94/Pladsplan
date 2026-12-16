@@ -331,6 +331,14 @@ Kan slås fra med `fx.eggs`. Ingen hurtige blink; "reducér bevægelse" springer
 - CSP: `frame-src … https://www.youtube-nocookie.com`, `media-src … https:`.
 - Test: `tvideo` (30 tjek, med opdigtede klip i `test/fixtures`).
 
+## 5y. Tavle-tema til forløbet (2.58, `js/tavletema.js`, `css/bt.css`)
+- `course.theme = { k }` med `k` = `neutral`, `western`, `space` eller `medieval` (ukendte værdier = neutral). Vælges i forløbets ⋯ → 🖼️ Tavle-tema (`btModal`, gemmes med det samme; "📺 Se det på tavlen" viser temaet midlertidigt via `btPreview`, som nulstilles, når tavlen lukkes).
+- `btApply()` kaldes øverst i `renderBoard` og sætter `#board[data-bt]` ud fra `btCourse()`: forløbet bag dagens program (`day().src.cid`), ellers lektionen i skemaet lige nu (`skLessonFor`), ellers intet (neutral).
+- Kun tavlen: baggrund (CSS-gradienter, ingen billeder), kant på panelerne, ikon foran klassens navn og temaets skrift i overskrifter (`#bdTitle`, `.bd-h`, `.gpair-h`, videotitel). Panelernes flader og al anden tekst er uændrede, så kontrasten er som før (axe uden fund i alle temaer, også mørkt). Ingen animationer.
+- Skrifter (SIL OFL, latin-delmængde, som data-URL i `css/bt.css`): Rye (Western), Orbitron 700 (Rummet), Cinzel 700 (Middelalder). Ca. 63 KB.
+- "Del forløb" tager temaet med (hele kursusobjektet deles). Jul, Natur og eget tema (billede, farver, skrift) venter på lærerens godkendelse af de tre første.
+- Test: `ttema` (19 tjek).
+
 ## 6. Tests (Playwright, `klassehjaelper-kilde/test`)
 
 `run_all.sh` kører alle tests og slutter med fejl, hvis én fejler. `publish.sh` kører den før hver udgivelse, og GitHub Actions kører den ved hver ændring. Testfilerne ligger i `test/fixtures/` (fiktive navne). Tests efter genopbygningen 14. dec. 2026: `ta11y`, `taarshjul`, `tarbejdsform`, `tbibliotek`, `tcl`, `tcsp`, `tdeling`, `tdesign`, `tegg`, `tegg2`, `tfag`, `tfixtures`, `tfravgrp`, `tgpair`, `tgrpknap`, `tgrptimen`, `tindsat`, `tinteg`, `tkrypt`, `tlaekker`, `tlaerer`, `tlektion`, `tlint`, `tmatrix`, `tnummer`, `tpakke1`, `tprogstart`, `tquizbyg`, `traekke`, `tskema`, `tstil`, `ttvtimer`, `tsikkerhed` (135 ødelagte kopier, prototype-forurening, migrering 1 → 2, Pladser-broen og den lukkede iframe, to vinduer, data fra en nyere version), `tui`, `tvedligehold`, `txss`. Testene nedenfor fra før genopbygningen er gået tabt og ikke lavet igen (deres områder dækkes delvist af de nye): `tidb`, `tstab`, `trestore`, `tgode`, `ttv`, `tfile`/`tfile3`, `tapp`, `tstart`, `tprogdel`, `tprogtid`, `thist`, `tocr`, `tgbd`, `tgrptavle`, `trolekey`, `ttavlevaerk`.

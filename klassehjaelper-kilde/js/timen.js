@@ -1095,6 +1095,7 @@ async function bdKeepAwake(on) {
 }
 document.addEventListener("visibilitychange", () => bdAwakeWanted() && bdKeepAwake(true));
 function closeBoard() {
+  if (typeof btPreview !== "undefined") btPreview = null; // 🎨 forhåndsvisning af tavle-tema slutter (2.58)
   if ($("bdKeys")) $("bdKeys").hidden = true;
   if (typeof bdToolsOff === "function") bdToolsOff();
   // i tavlevinduet: vis hvileskærmen (ur og klasse) i stedet for at lukke
@@ -1119,6 +1120,7 @@ function closeBoard() {
   rerenderTimen();
 }
 function renderBoard() {
+  if (typeof btApply === "function") btApply(); // 🎨 forløbets tavle-tema (2.58)
   if (bdCustom) return;
   $("bdTitle").textContent = clsIcon(cls()) + cls().name;
   if (typeof fxBoard === "function") fxBoard();

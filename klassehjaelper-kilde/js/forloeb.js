@@ -862,6 +862,7 @@ function renderCourse() {
       <button data-fl="add">➕ Tilføj punkt</button>
       <button data-fl="redist">📅 Fordel ugerne igen…</button>
       <button data-fl="color">🎨 Skift farve</button>
+      <button data-fl="theme">🖼️ Tavle-tema${c.theme && c.theme.k && c.theme.k !== "neutral" && typeof BTEMA === "object" && BTEMA[c.theme.k] ? ": " + BTEMA[c.theme.k].n : "…"}</button>
       <button data-fl="year">${c.year ? "📄 Brug som almindeligt forløb" : "📅 Brug som årsplan"}</button>
       ${c.year ? `<button data-fl="addpart">📥 Læg en forløbsplan ind…</button>` : ""}
       <div class="sep"></div><button data-fl="word">📝 Gem som Word (skabelonen)</button><button data-fl="share">📤 Del med en kollega…</button>
