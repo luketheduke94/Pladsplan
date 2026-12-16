@@ -221,8 +221,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.55.0";
+const KH_VERSION = "2.56.0";
 const KH_NEWS = [
+  [
+    "2.56.0",
+    "december 2026",
+    [
+      "🤝 Gruppe-makkere: under ⋯ i Grupper sættes grupperne sammen to og to – fx til feedback eller fremlæggelse for hinanden. Grupperne ændres ikke. \"Bland igen\" giver nye makkere (helst nogle, de ikke havde sidst), og 📺 viser dem på tavlen. Ved et ulige antal er tre grupper sammen.",
+    ],
+  ],
   [
     "2.55.0",
     "december 2026",

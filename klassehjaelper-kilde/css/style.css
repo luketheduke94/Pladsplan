@@ -6515,3 +6515,45 @@ body.kl-dragging * {
   color: var(--muted);
   text-align: center;
 }
+
+/* 🤝 gruppe-makkere (2.56) */
+.gp-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.gp-tag {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent2Soft);
+  color: var(--accent2Deep);
+  white-space: nowrap;
+}
+.gpairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: 2vh;
+}
+.gpair {
+  border: 2px solid var(--accent2);
+  border-radius: 20px;
+  padding: 1.5vh;
+  background: var(--accent2Soft);
+}
+.gpair-h {
+  font-weight: 800;
+  font-size: clamp(16px, 2.8vh, 32px);
+  margin-bottom: 1vh;
+  color: var(--accent2Deep);
+}
+.gpair .gmini.big {
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  display: grid;
+  gap: 1vh;
+}
+.gpairs.dense .gpair-h {
+  font-size: clamp(14px, 2.2vh, 24px);
+}

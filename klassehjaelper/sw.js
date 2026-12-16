@@ -1,7 +1,7 @@
 // Klassehjælper som app: gemmer programmet, så det åbner uden internet.
 // Elevdata ligger IKKE her – de ligger i browserens lager på computeren, som i den almindelige fil.
 // Nyeste udgave hentes, når der er net (ellers bruges den gemte).
-const CACHE = "klassehjaelper-2.55.0";
+const CACHE = "klassehjaelper-2.56.0";
 const FILES = [
   "./",
   "./klassehjaelper.html",
@@ -18,7 +18,7 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((ks) => Promise.all(ks.filter((k) => k.startsWith("klassehjaelper-2.55.0") && k !== CACHE).map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k.startsWith("klassehjaelper-2.56.0") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

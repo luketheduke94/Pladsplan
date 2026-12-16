@@ -281,6 +281,86 @@ function mxState() {
   return G.mx;
 }
 const mxOn = () => !!(mxState() && mxState().on);
+/* ---------- 🤝 gruppe-makkere (2.56) ----------
+   Grupperne sættes sammen to og to (fx feedback eller fremlæggelse for hinanden). Grupperne ændres ikke.
+   Grupper uden nogen til stede er ikke med. Ulige antal: de sidste tre grupper er sammen.
+   "Bland igen" undgår så vidt muligt de makkere, grupperne havde sidst.
+   G.gpair = { sig, pairs: [[gruppeindeks, …]], prev: ["a|b", …] } – gælder kun de grupper, den blev lavet til. */
+function gpairMake(sets, prev = []) {
+  const ab = absentToday();
+  const idx = sets.map((g, i) => i).filter((i) => sets[i].some((n) => !ab.includes(n)));
+  if (idx.length < 2) return null;
+  const key = (a, b) => Math.min(a, b) + "|" + Math.max(a, b);
+  let best = null;
+  for (let t = 0; t < 60; t++) {
+    const o = idx.slice();
+    for (let i = o.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [o[i], o[j]] = [o[j], o[i]];
+    }
+    const pairs = [];
+    for (let i = 0; i + 1 < o.length; i += 2) pairs.push([o[i], o[i + 1]]);
+    if (o.length % 2) {
+      if (pairs.length) pairs[pairs.length - 1].push(o[o.length - 1]);
+      else pairs.push([o[0]]);
+    }
+    pairs.forEach((p) => p.sort((a, b) => a - b));
+    pairs.sort((a, b) => a[0] - b[0]);
+    const rep = pairs.reduce((s, p) => s + p.flatMap((a, i) => p.slice(i + 1).map((b) => key(a, b))).filter((k) => prev.includes(k)).length, 0);
+    if (!best || rep < best.rep) best = { pairs, rep };
+    if (!rep) break;
+  }
+  return best.pairs;
+}
+function gpairState() {
+  const G = cls().groups;
+  const P = G.gpair;
+  if (!G.sets || !P || typeof P !== "object" || P.sig !== groupsSig(G.sets) || !Array.isArray(P.pairs)) return null;
+  const n = G.sets.length;
+  const pairs = P.pairs.filter((p) => Array.isArray(p) && p.length && p.every((i) => Number.isInteger(i) && i >= 0 && i < n));
+  return pairs.length ? { ...P, pairs } : null;
+}
+const gpairOf = (gi) => {
+  const P = gpairState();
+  const p = P && P.pairs.find((x) => x.includes(gi));
+  return p ? p.filter((x) => x !== gi) : null;
+};
+function gpairNew() {
+  const G = cls().groups;
+  const old = gpairState();
+  const prev = old ? old.pairs.flatMap((p) => p.flatMap((a, i) => p.slice(i + 1).map((b) => Math.min(a, b) + "|" + Math.max(a, b)))) : [];
+  const pairs = gpairMake(G.sets, prev);
+  if (!pairs) return toast("Der skal være mindst to grupper med elever, der er her i dag.", "warn");
+  checkpoint();
+  G.gpair = { sig: groupsSig(G.sets), pairs };
+  save();
+  renderGrupper();
+}
+const gpairTxt = (P, names) => P.pairs.map((p) => p.map((i) => gName(names, i)).join(" + ")).join(" · ");
+function gpairBox() {
+  const P = gpairState();
+  if (!P) return "";
+  const G = cls().groups;
+  return `<div class="infobox gp-box"><span>🤝 <b>Gruppe-makkere:</b> ${esc(gpairTxt(P, G.names))}</span><span class="sp"></span><button class="chip-btn" data-gr="gpairNew" title="Nye gruppe-makkere">🔀 Bland igen</button><button class="chip-btn" data-gr="gpairBoard">📺 På tavlen</button><button class="icon-btn xs" data-gr="gpairOff" title="Fjern gruppe-makkerne" aria-label="Fjern gruppe-makkerne">✕</button></div>`;
+}
+function gpairBoardHtml() {
+  const P = gpairState();
+  if (!P) return "";
+  const G = cls().groups,
+    ab = absentToday();
+  return `<div class="gpairs ${P.pairs.length > 4 ? "dense" : ""}">${P.pairs
+    .map(
+      (p) => `<div class="gpair"><div class="gpair-h">🤝 ${p.map((i) => esc(gName(G.names, i))).join(" + ")}</div><div class="gmini big">${p
+        .map((i) => {
+          const col = COLORS[i % COLORS.length];
+          return `<div class="gmc" style="--gc:${col};--gs:${SOFT(col)}"><div class="gmc-h"><span class="gc-no">${i + 1}</span><b>${esc(gName(G.names, i))}</b></div>${G.sets[i]
+            .map((n) => `<div class="gmc-n ${ab.includes(n) ? "away" : ""}" data-tvn="${esc(n)}"><span>${esc(n)}</span></div>`)
+            .join("")}</div>`;
+        })
+        .join("")}</div></div>`,
+    )
+    .join("")}</div>`;
+}
 function regroupNote() {
   const G = cls().groups;
   if (!G.sets) return "";
@@ -350,6 +430,7 @@ function renderGroups() {
         <button data-gr="hist">📊 Gruppehistorik – hvem har været sammen?</button>
         <button data-gr="cl">🤝 Start en CL-struktur med grupperne</button>
         <button data-gr="matrix" title="Nye grupper med én fra hver af de nuværende grupper (stamgrupper)">🧩 Matrixgrupper – én fra hver gruppe</button>
+        <button data-gr="gpairNew" title="Sæt grupperne sammen to og to, fx til feedback eller fremlæggelse for hinanden">🤝 Gruppe-makkere – grupper to og to</button>
         <div class="sep"></div><button data-gr="clear" class="danger">🗑 Fjern grupperne</button>
       </div></details>
     </div>
@@ -373,6 +454,7 @@ function renderGroups() {
     }
     h += `<p class="help">Klik på to elever for at bytte dem. Klik på en elev og derefter på ➕ ved en gruppe for at flytte eleven.</p>`;
     const shown = groupsShown();
+    h += gpairBox();
     h += regroupNote();
     h += groupIssuesBox(shown.sets);
     h += groupCards(shown.sets, G.round, false, G.names, shown.moved);
@@ -495,7 +577,7 @@ function groupCards(sets, round, big, names, moved = [], from = null) {
         fixed || !names
           ? `<b title="${esc(gName(names, gi))}">${esc(gName(names, gi))}</b>`
           : `<input class="gc-name" data-grname="${gi}" value="${esc(gName(names, gi))}" title="Klik for at give gruppen et navn" aria-label="Gruppens navn">`
-      }${presDone(sets).includes(gi) ? `<span class="pres-tag" title="Har fremlagt">🎤</span>` : ""}${warn ? `<span title="En regel er ikke overholdt i denne gruppe">⚠️</span>` : ""}${thin ? `<span class="away-tag" title="Næsten alle i gruppen er fraværende i dag">${here ? "kun 1 her" : "ingen her"}</span>` : ""}${fixed ? "" : `<button class="icon-btn xs" data-grmove="${gi}" title="Flyt den valgte elev hertil">➕</button>`}</div>
+      }${!from && sets === cls().groups.sets && gpairOf(gi) ? `<span class="gp-tag" title="Gruppe-makker">🤝 ${gpairOf(gi).map((x) => x + 1).join(" + ")}</span>` : ""}${presDone(sets).includes(gi) ? `<span class="pres-tag" title="Har fremlagt">🎤</span>` : ""}${warn ? `<span title="En regel er ikke overholdt i denne gruppe">⚠️</span>` : ""}${thin ? `<span class="away-tag" title="Næsten alle i gruppen er fraværende i dag">${here ? "kun 1 her" : "ingen her"}</span>` : ""}${fixed ? "" : `<button class="icon-btn xs" data-grmove="${gi}" title="Flyt den valgte elev hertil">➕</button>`}</div>
       ${g
         .map(
           (n, k) =>
@@ -787,6 +869,22 @@ $("grpBody").addEventListener("click", async (e) => {
       const det = gr.closest("details");
       if (det) det.open = false;
       return renderGrupper();
+    }
+    if (a === "gpairNew") {
+      const det = gr.closest("details");
+      if (det) det.open = false;
+      return gpairNew();
+    }
+    if (a === "gpairOff") {
+      checkpoint();
+      delete G.gpair;
+      save();
+      return renderGrupper();
+    }
+    if (a === "gpairBoard") {
+      if (!gpairState()) return;
+      gbd = null;
+      return boardHtml("🤝 Gruppe-makkere", gpairBoardHtml());
     }
     if (a === "fromSeats") return groupsFromSeats();
     if (a === "why") return groupsExplainModal();
