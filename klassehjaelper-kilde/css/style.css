@@ -6479,3 +6479,39 @@ body.kl-dragging * {
     order: -1;
   }
 }
+
+/* 🧩 matrixgrupper (2.55) */
+.mx-seg {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0;
+}
+.mx-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.mx-from i {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--mc);
+  flex: none;
+}
+.gcards.big .gm-r .mx-from {
+  font-size: clamp(12px, calc(var(--gl) * 0.36), 22px);
+}
+.gcards.big .mx-from i {
+  width: 0.7em;
+  height: 0.7em;
+}
+.gbd-mx {
+  margin: 0 0 8px;
+  font-size: clamp(14px, 2.2vh, 24px);
+  color: var(--muted);
+  text-align: center;
+}

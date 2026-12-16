@@ -238,6 +238,49 @@ function groupsShown() {
   const G = cls().groups;
   return regroupOn() ? regroupCalc(G.sets) : { sets: G.sets, moved: [] };
 }
+/* ---------- 🧩 matrixgrupper (2.55) ----------
+   Ud fra stamgrupperne: hver matrixgruppe får én fra hver stamgruppe. Antallet af matrixgrupper =
+   den største stamgruppe (kun dem, der er her i dag). Mindre stamgrupper fordeler deres huller, så
+   matrixgrupperne bliver lige store. Rækkefølgen i stamgrupperne prøves på flere måder (fast frø),
+   så "må ikke være sammen" så vidt muligt overholdes. Stamgrupperne ændres ikke.
+   G.mx = { sig, on } – gælder kun de stamgrupper, den blev lavet til (sig). */
+function matrixOf(sets) {
+  const ab = absentToday();
+  const S = sets.map((g) => g.filter((n) => !ab.includes(n)));
+  const M = Math.max(0, ...S.map((g) => g.length));
+  if (M < 2 || S.filter((g) => g.length).length < 2) return null;
+  const avoid = grpAvoid();
+  const seed = [...groupsSig(sets)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 233280, 7);
+  let best = null;
+  for (let t = 0; t < 120; t++) {
+    const out = Array.from({ length: M }, () => []),
+      from = {};
+    let off = 0;
+    S.forEach((g, gi) => {
+      const order = t ? shuffleSeed(g, (seed + t * 7919 + gi * 131) % 233280) : g;
+      order.forEach((n, k) => {
+        out[(k + off) % M].push(n);
+        from[n] = gi;
+      });
+      off += M - g.length;
+    });
+    const gi = {};
+    out.forEach((g, i) => g.forEach((n) => (gi[n] = i)));
+    const bad = avoid.filter(([a, b]) => gi[a] !== undefined && gi[a] === gi[b]).length;
+    if (!best || bad < best.bad) best = { sets: out.filter((g) => g.length), from, bad };
+    if (!bad) break;
+  }
+  return best;
+}
+const MX_L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const mxNames = (n) => Array.from({ length: n }, (_, i) => "Matrixgruppe " + (MX_L[i] || i + 1));
+const mxTag = (gi, big) => `<span class="mx-from" style="--mc:${COLORS[gi % COLORS.length]}" title="Fra stamgruppe ${gi + 1}"><i aria-hidden="true"></i>${big ? "Gruppe " : ""}${gi + 1}</span>`;
+function mxState() {
+  const G = cls().groups;
+  if (!G.sets || !G.mx || typeof G.mx !== "object" || G.mx.sig !== groupsSig(G.sets)) return null;
+  return G.mx;
+}
+const mxOn = () => !!(mxState() && mxState().on);
 function regroupNote() {
   const G = cls().groups;
   if (!G.sets) return "";
@@ -306,6 +349,7 @@ function renderGroups() {
         <button data-gr="fromSeats" title="Dem, der sidder ved samme bord i denne uges pladsplan">🪑 Grupper fra pladsplanen (samme bord)</button>
         <button data-gr="hist">📊 Gruppehistorik – hvem har været sammen?</button>
         <button data-gr="cl">🤝 Start en CL-struktur med grupperne</button>
+        <button data-gr="matrix" title="Nye grupper med én fra hver af de nuværende grupper (stamgrupper)">🧩 Matrixgrupper – én fra hver gruppe</button>
         <div class="sep"></div><button data-gr="clear" class="danger">🗑 Fjern grupperne</button>
       </div></details>
     </div>
@@ -313,8 +357,21 @@ function renderGroups() {
     if (missing.length || stale.length)
       h += `<div class="infobox">${missing.length ? `Ikke i en gruppe: <b>${missing.map(esc).join(", ")}</b>. ` : ""}${stale.length ? `Ikke længere i klassen: <b>${stale.map(esc).join(", ")}</b>. ` : ""}<button class="b soft" data-gr="fix">Ret automatisk</button></div>`;
     if (awayOut.length) h += `<p class="grp-status grp-away">🚪 Fraværende i dag og ikke med i grupperne: ${awayOut.map(esc).join(", ")}</p>`;
-    h += `<p class="help">Klik på to elever for at bytte dem. Klik på en elev og derefter på ➕ ved en gruppe for at flytte eleven.</p>`;
     G.names = G.names || [];
+    const mxs = mxState();
+    if (mxs)
+      h += `<div class="mx-seg" role="group" aria-label="Vis"><button class="chip-btn ${mxs.on ? "" : "on"}" data-gr="stam" aria-pressed="${!mxs.on}">👥 Stamgrupper</button><button class="chip-btn ${mxs.on ? "on" : ""}" data-gr="matrix" aria-pressed="${mxs.on}">🧩 Matrixgrupper</button></div>`;
+    if (mxs && mxs.on) {
+      const M = matrixOf(G.sets);
+      if (M) {
+        h += `<p class="help">Hver matrixgruppe har én fra hver stamgruppe – tallet ved navnet er stamgruppen. Stamgrupperne er ikke ændret.${absentToday().length ? " Fraværende er ikke med." : ""}</p>`;
+        h += groupIssuesBox(M.sets);
+        h += groupCards(M.sets, null, false, mxNames(M.sets.length), [], M.from);
+        h += `</div><aside class="grp-side">${savedCard()}${groupSettings(sizes)}</aside></div>`;
+        return h;
+      }
+    }
+    h += `<p class="help">Klik på to elever for at bytte dem. Klik på en elev og derefter på ➕ ved en gruppe for at flytte eleven.</p>`;
     const shown = groupsShown();
     h += regroupNote();
     h += groupIssuesBox(shown.sets);
@@ -340,8 +397,8 @@ function savedCard() {
 // Tavlevisning af grupper med egne knapper, så man kan skifte runde uden at lukke tavlen
 let gbd = null;
 // sets = null: klassens grupper (følger med, når de ændres). Ellers faste grupper: gemte (savedIdx) eller et forløbs (names).
-function showGroupBoard(sets, round, title, savedIdx, names) {
-  gbd = { sets, round, title, savedIdx, names };
+function showGroupBoard(sets, round, title, savedIdx, names, from) {
+  gbd = { sets, round, title, savedIdx, names, from };
   renderGroupBoard();
 }
 function renderGroupBoard() {
@@ -352,8 +409,10 @@ function renderGroupBoard() {
     names = live ? G.names || [] : gbd.savedIdx !== undefined ? (G.saved[gbd.savedIdx] || {}).names || [] : gbd.names || [];
   boardHtml(
     `${esc(gbd.title)}`,
-    `<div class="gbd-ctl">${live ? `<button class="b soft" data-gbd="present">🎤 Hvem fremlægger?</button>` : ""}${G.roles.length ? `<button class="b soft" data-gbd="roles">${G.showRoles ? "🙈 Skjul roller" : "🎭 Vis roller"}</button>` : ""}</div>` +
-      groupCards(sets, G.showRoles ? round : null, true, names),
+    gbd.from
+      ? `<p class="gbd-mx">Én fra hver stamgruppe – tallet er din stamgruppe.</p>` + groupCards(sets, null, true, names, [], gbd.from)
+      : `<div class="gbd-ctl">${live ? `<button class="b soft" data-gbd="present">🎤 Hvem fremlægger?</button>` : ""}${G.roles.length ? `<button class="b soft" data-gbd="roles">${G.showRoles ? "🙈 Skjul roller" : "🎭 Vis roller"}</button>` : ""}</div>` +
+          groupCards(sets, G.showRoles ? round : null, true, names),
   );
 }
 $("bdGrid").addEventListener("click", (e) => {
@@ -401,7 +460,9 @@ function groupIssuesBox(sets) {
     )
     .join("<br>")}</div>`;
 }
-function groupCards(sets, round, big, names, moved = []) {
+function groupCards(sets, round, big, names, moved = [], from = null) {
+  // from (matrixgrupper, 2.55): navn → stamgruppens nummer; kortene kan ikke rettes
+  const fixed = big || !!from;
   const tmp = new Set(moved.map((m) => m[0]));
   // på tavlen for klassen vises ingen røde markeringer
   const issues = big ? { bad: new Map() } : groupRuleIssues(sets);
@@ -423,21 +484,22 @@ function groupCards(sets, round, big, names, moved = []) {
   }
   return `<div class="gcards ${big ? "big" : ""} ${big && sets.length > 10 ? "dense" : ""}"${fit}>${sets
     .map((g, gi) => {
-      const col = COLORS[gi % COLORS.length];
+      // matrixgrupper er neutrale, så farverne kun viser stamgrupperne
+      const col = from ? "#8b85a8" : COLORS[gi % COLORS.length];
       const roles = rolesFor(g, round);
       const warn = !big && g.some((n) => issues.bad.has(n));
       const ab = absentToday(),
         here = g.filter((n) => !ab.includes(n)).length,
         thin = !big && g.length > 1 && here <= 1;
-      return `<div class="gcard" style="--gc:${col};--gs:${SOFT(col)}"><div class="gc-head"><span class="gc-no" title="Gruppe ${gi + 1}">${gi + 1}</span>${
-        big || !names
+      return `<div class="gcard" style="--gc:${col};--gs:${SOFT(col)}"><div class="gc-head"><span class="gc-no" title="${from ? esc(gName(names, gi)) : "Gruppe " + (gi + 1)}">${from ? MX_L[gi] || gi + 1 : gi + 1}</span>${
+        fixed || !names
           ? `<b title="${esc(gName(names, gi))}">${esc(gName(names, gi))}</b>`
           : `<input class="gc-name" data-grname="${gi}" value="${esc(gName(names, gi))}" title="Klik for at give gruppen et navn" aria-label="Gruppens navn">`
-      }${presDone(sets).includes(gi) ? `<span class="pres-tag" title="Har fremlagt">🎤</span>` : ""}${warn ? `<span title="En regel er ikke overholdt i denne gruppe">⚠️</span>` : ""}${thin ? `<span class="away-tag" title="Næsten alle i gruppen er fraværende i dag">${here ? "kun 1 her" : "ingen her"}</span>` : ""}${big ? "" : `<button class="icon-btn xs" data-grmove="${gi}" title="Flyt den valgte elev hertil">➕</button>`}</div>
+      }${presDone(sets).includes(gi) ? `<span class="pres-tag" title="Har fremlagt">🎤</span>` : ""}${warn ? `<span title="En regel er ikke overholdt i denne gruppe">⚠️</span>` : ""}${thin ? `<span class="away-tag" title="Næsten alle i gruppen er fraværende i dag">${here ? "kun 1 her" : "ingen her"}</span>` : ""}${fixed ? "" : `<button class="icon-btn xs" data-grmove="${gi}" title="Flyt den valgte elev hertil">➕</button>`}</div>
       ${g
         .map(
           (n, k) =>
-            `<div class="gm ${grpSel === n && !big ? "sel" : ""} ${issues.bad.has(n) ? "bad" : ""} ${ab.includes(n) ? "away" : ""}" ${big ? `data-tvn="${esc(n)}"` : `data-grn="${esc(n)}"`} ${issues.bad.has(n) ? `title="${esc(n)} ${esc(issues.bad.get(n).join(" og "))}"` : ab.includes(n) ? 'title="Fraværende i dag"' : ""}><span class="gm-n">${issues.bad.has(n) ? "⚠ " : ""}${esc(n)}${tmp.has(n) && !big ? ` <span class="away-tag rg-tag" title="Kun i dag – gruppen er fraværende">kun i dag</span>` : ""}</span><span class="gm-r">${ab.includes(n) ? `<span class="away-tag">🚪 ikke her i dag</span>` : noRoles ? "" : roles[k].map((r) => `<span title="${esc(r.n)}">${r.i} ${big ? esc(r.n) : `<small>${esc(r.n)}</small>`}</span>`).join(" ")}</span></div>`,
+            `<div class="gm ${grpSel === n && !big ? "sel" : ""} ${issues.bad.has(n) ? "bad" : ""} ${ab.includes(n) ? "away" : ""}" ${big ? `data-tvn="${esc(n)}"` : from ? "" : `data-grn="${esc(n)}"`} ${issues.bad.has(n) ? `title="${esc(n)} ${esc(issues.bad.get(n).join(" og "))}"` : ab.includes(n) ? 'title="Fraværende i dag"' : ""}><span class="gm-n">${issues.bad.has(n) ? "⚠ " : ""}${esc(n)}${tmp.has(n) && !big ? ` <span class="away-tag rg-tag" title="Kun i dag – gruppen er fraværende">kun i dag</span>` : ""}</span><span class="gm-r">${from && from[n] !== undefined ? mxTag(from[n], big) : ab.includes(n) ? `<span class="away-tag">🚪 ikke her i dag</span>` : noRoles ? "" : roles[k].map((r) => `<span title="${esc(r.n)}">${r.i} ${big ? esc(r.n) : `<small>${esc(r.n)}</small>`}</span>`).join(" ")}</span></div>`,
         )
         .join("")}
       ${g.length ? "" : `<div class="small muted">Tom</div>`}</div>`;
@@ -718,6 +780,14 @@ $("grpBody").addEventListener("click", async (e) => {
           : "Nyt forslag ✨ Tryk 🔀 igen for et andet, eller ↶ Fortryd for det forrige.",
       );
     }
+    if (a === "matrix" || a === "stam") {
+      if (a === "matrix" && !matrixOf(G.sets)) return toast("Der skal være mindst to grupper med mindst to elever for at lave matrixgrupper.", "warn");
+      G.mx = { sig: groupsSig(G.sets), on: a === "matrix" };
+      save();
+      const det = gr.closest("details");
+      if (det) det.open = false;
+      return renderGrupper();
+    }
     if (a === "fromSeats") return groupsFromSeats();
     if (a === "why") return groupsExplainModal();
     if (a === "cl") return clModal({});
@@ -763,6 +833,10 @@ $("grpBody").addEventListener("click", async (e) => {
     if (a === "print") return printGroups();
     if (a === "share") return shareModal();
     if (a === "board") {
+      if (mxOn()) {
+        const M = matrixOf(G.sets);
+        if (M) return showGroupBoard(M.sets, null, "🧩 Matrixgrupper", undefined, mxNames(M.sets.length), M.from);
+      }
       logRoles(groupsShown().sets, G.round, G.fromCourse ? "c:" + G.fromCourse : "g");
       return showGroupBoard(null, null, "👥 Grupper");
     }

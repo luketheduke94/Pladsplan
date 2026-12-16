@@ -221,8 +221,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.54.0";
+const KH_VERSION = "2.55.0";
 const KH_NEWS = [
+  [
+    "2.55.0",
+    "december 2026",
+    [
+      "🧩 Matrixgrupper: under ⋯ i Grupper laver Klassehjælper nye grupper med én fra hver af de nuværende grupper (stamgrupper). Skift mellem 👥 Stamgrupper og 🧩 Matrixgrupper, og vis dem på tavlen – tallet ved navnet viser stamgruppen. Fraværende er ikke med, og \"må ikke være sammen\" overholdes så vidt muligt.",
+    ],
+  ],
   [
     "2.54.0",
     "december 2026",
