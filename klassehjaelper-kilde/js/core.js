@@ -221,8 +221,18 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.53.0";
+const KH_VERSION = "2.54.0";
 const KH_NEWS = [
+  [
+    "2.54.0",
+    "december 2026",
+    [
+      "🧱 Klodser i Forløb: lektionernes aktiviteter står nu som klodser med type, minutter og \"45 af 60 min\". Flyt dem med træk og slip eller ⋯, også til en anden dag.",
+      "🧱 Bibliotek: alle aktiviteter fra alle dine forløb og klasser – også quizzer, gloser, tidslinjer, tænkeskemaer og CL-strukturer – samlet ét sted. Søg, filtrér, og træk dem ind i en lektion (det, der hører til, kopieres med).",
+      "➕ Ny klods, ✏️ Ret, ⧉ Kopiér og 🧱 Gem i biblioteket på hver klods. ▶ Start lektion lægger dagens lektion i Dagens program.",
+      "📺 Tavlen har nu \"Næste: … ▶\", der afslutter punktet og starter det næste.",
+    ],
+  ],
   [
     "2.53.0",
     "december 2026",

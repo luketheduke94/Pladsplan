@@ -6170,3 +6170,312 @@ html[data-theme="dark"] .ws.now {
     grid-template-columns: 1fr;
   }
 }
+
+/* 🧱 aktivitetsbibliotek (2.54) */
+.t-ins { --t: #8b85a8; --tb: #f1eff8; }
+.t-tim { --t: #0f766e; --tb: #e3f6f3; }
+.t-cl { --t: #2563eb; --tb: #e8f0fe; }
+.t-quiz { --t: #9333ea; --tb: #f4e9fe; }
+.t-glos { --t: #0891b2; --tb: #e3f6fb; }
+.t-fd { --t: #138a5e; --tb: #e5f8ef; }
+.t-bb { --t: #c2410c; --tb: #fff1e8; }
+.t-vid { --t: #be185d; --tb: #fde8f1; }
+.t-think { --t: #a16207; --tb: #fef6dc; }
+.t-tl { --t: #4338ca; --tb: #ecebfd; }
+.t-grp { --t: #0d9488; --tb: #ddf5f1; }
+.t-spk { --t: #7c3aed; --tb: #efe9fe; }
+.t-img { --t: #475569; --tb: #eef1f5; }
+[data-theme="dark"] .t-ins, [data-theme="dark"] .t-tim, [data-theme="dark"] .t-cl, [data-theme="dark"] .t-quiz,
+[data-theme="dark"] .t-glos, [data-theme="dark"] .t-fd, [data-theme="dark"] .t-bb, [data-theme="dark"] .t-vid,
+[data-theme="dark"] .t-think, [data-theme="dark"] .t-tl, [data-theme="dark"] .t-grp, [data-theme="dark"] .t-spk,
+[data-theme="dark"] .t-img {
+  --tb: color-mix(in srgb, var(--t) 22%, transparent);
+}
+.kl-wrap {
+  display: grid;
+  gap: 8px;
+}
+.it-fields > .kl-wrap {
+  grid-column: 1 / -1;
+}
+.kl-les {
+  display: grid;
+  gap: 4px;
+  border-radius: 12px;
+}
+.kl-les.act {
+  outline: 2px dashed var(--c);
+  outline-offset: 4px;
+}
+.kl-lh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.kl-sum {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ok);
+}
+.kl-sum.over {
+  color: var(--warn);
+}
+.kl-here {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c);
+}
+.kl-list {
+  display: grid;
+  gap: 4px;
+}
+.kl {
+  display: grid;
+  grid-template-columns: 16px 32px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px 4px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  position: relative;
+}
+.kl::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--t);
+}
+.kl-h {
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  text-align: center;
+  font-size: 16px;
+  padding: 4px 0;
+}
+.kl-ti {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  background: var(--tb);
+}
+.kl-txt {
+  min-width: 0;
+  display: grid;
+}
+.kl-txt b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.kl-p,
+.kl-txt small {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kl-min {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--deep);
+  white-space: nowrap;
+}
+.kl-empty {
+  border: 1.5px dashed var(--line2);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.kl-new {
+  justify-self: start;
+}
+.kl-drop {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--c);
+  margin: 2px 0;
+}
+.kl-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--c);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: var(--shadow);
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.kl-dragging,
+body.kl-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+#flBody.kl-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+.kl-main {
+  min-width: 0;
+}
+.kl-lib {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  gap: 8px;
+  background: var(--card);
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+.kl-libh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kl-libh h3 {
+  margin: 0;
+  flex: 1;
+  font-size: 18px;
+}
+.kl-lib input[type="search"] {
+  width: 100%;
+}
+.kl-sels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kl-sels:empty {
+  display: none;
+}
+.kl-sels select {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.kl-tip {
+  margin: 0;
+}
+.kl-libl {
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding-right: 4px;
+}
+.kl-grp {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 8px 0 0;
+}
+.kl-grp span {
+  font-weight: 700;
+}
+.klb {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 4px 4px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.klb:hover {
+  border-color: var(--line2);
+}
+.kl-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.kl-type {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line2);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.kl-type:hover,
+.kl-type:focus-visible {
+  border-color: var(--c);
+}
+.kl-type small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kl-mins {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.kl-mins input {
+  width: 80px;
+  text-align: center;
+}
+.bd-next {
+  position: fixed;
+  right: 2vw;
+  bottom: 3vh;
+  z-index: 30;
+  font-size: clamp(16px, 2.2vh, 28px);
+  padding: 0.6em 1.1em;
+  box-shadow: var(--shadow);
+  max-width: 46vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bd-back.with-next {
+  right: auto;
+  left: 2vw;
+}
+@media (max-width: 900px) {
+  #flBody.kl-open {
+    grid-template-columns: 1fr;
+  }
+  .kl-lib {
+    position: static;
+    max-height: 70vh;
+    order: -1;
+  }
+}

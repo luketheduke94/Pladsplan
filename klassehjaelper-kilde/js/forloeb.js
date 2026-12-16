@@ -735,7 +735,10 @@ function itemCard(it, i, c, big) {
   return `<article class="it" data-it="${it.id}">
     <div class="it-head"><b>${esc(capFirst(it.title))}</b>${it.info && it.info !== it.title ? `<span class="it-info" title="Besked om ugen">📌 ${esc(it.info)}</span>` : ""}${it.lesson ? `<span class="chip">Lektion ${it.lesson}</span>` : ""}${it.date ? `<span class="chip">${esc(it.date)}</span>` : ""}${it.week2 ? `<span class="chip">Uge ${it.week}–${it.week2}</span>` : ""}${fmChips(it.fm)}</div>
     <div class="it-fields">${FIELDS.map(([k, ico, lbl]) =>
-      it[k].length
+      // aktiviteterne vises som klodser (2.54) – udskrift og tavle som før
+      k === "acts" && !big && typeof klHtml === "function"
+        ? klHtml(it, c)
+        : it[k].length
         ? `<div class="it-f f-${k}"><span class="it-l">${ico} ${lbl}</span>${it[k].length === 1 ? `<p>${val(k, it[k][0])}</p>` : `<ul>${it[k].map((x) => `<li>${val(k, x)}</li>`).join("")}</ul>`}</div>`
         : "",
     ).join("")}</div>
@@ -973,6 +976,7 @@ function renderCourse() {
   if (flEdit)
     h += `<div class="center"><button class="b soft" data-fl="add">➕ Tilføj punkt</button></div>`;
   $("flBody").innerHTML = h;
+  if (typeof klAfterCourse === "function") klAfterCourse();
   const nowEl = document.querySelector(".tl-wk.now");
   if (nowEl && !renderCourse._scrolled) {
     renderCourse._scrolled = true;

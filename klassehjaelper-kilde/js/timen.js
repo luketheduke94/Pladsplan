@@ -1141,6 +1141,8 @@ function renderBoard() {
   // quiz eller brain break startet fra programmet: én knap tilbage til det, tavlen viste før
   if (typeof progBorrow !== "undefined" && progBorrow && progBorrow.k === today())
     g.insertAdjacentHTML("beforeend", `<button class="b primary bd-back" data-bdback>↩ Tilbage til aktiviteten</button>`);
+  // Næste ▶: det næste punkt i programmet (2.54)
+  if (typeof bdNextBtn === "function") bdNextBtn(g);
   if (typeof bdToolsSync === "function") bdToolsSync();
 }
 function clock() {
