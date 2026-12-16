@@ -221,8 +221,16 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.56.0";
+const KH_VERSION = "2.57.0";
 const KH_NEWS = [
+  [
+    "2.57.0",
+    "december 2026",
+    [
+      "🎬 Video og lyd: et YouTube-link eller en fil fra computeren (mp4, mp3 …) i et programpunkt eller en klods afspilles stort på tavlen med ▶. Skriv fx \"2:10–5:30\", så starter og stopper klippet selv. Pause, spol 10 s og lydstyrke på tavlen, og \"↩ Tilbage til aktiviteten\" bagefter.",
+      "\"🎬 Video/lyd\" findes under Dagens program og som ny klods i Forløb. Filer under 50 MB gemmes i browseren, så de virker uden net.",
+    ],
+  ],
   [
     "2.56.0",
     "december 2026",

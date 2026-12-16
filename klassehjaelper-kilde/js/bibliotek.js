@@ -23,7 +23,7 @@ const KL_T = {
   bb: { i: "🤸", n: "Brain break" },
   vid: { i: "🎬", n: "Video/lyd" },
 };
-const KL_NEW = ["ins", "tim", "cl", "quiz", "glos", "think", "tl", "grp", "spk", "fd", "img", "bb"];
+const KL_NEW = ["ins", "tim", "cl", "quiz", "glos", "think", "tl", "grp", "spk", "fd", "img", "bb", "vid"];
 const KL_DESC = {
   ins: "Tekst og trin",
   tim: "Timer + evt. arbejdsro",
@@ -37,6 +37,7 @@ const KL_DESC = {
   fd: "Tre niveauer",
   img: "Vis på tavlen",
   bb: "Bevægelse",
+  vid: "YouTube eller fil",
 };
 const KL = { open: false, q: "", k: "", hold: "", cls: "", n: 60, act: null, list: [] };
 const LIB_MAX = 500;
@@ -83,7 +84,7 @@ function klType(t, d) {
   if (/^gloser?\b|glose/i.test(t)) return "glos";
   if (/tidslinje/i.test(all)) return "tl";
   if (/venn|\bkwl\b|t-skema|tankekort|fiskeben|tænkeskema/i.test(all)) return "think";
-  if (/video|\bfilm|\bklip\b|youtube|youtu\.be|lydfil/i.test(all)) return "vid";
+  if (/video|\bfilm|\bklip\b|youtube|youtu\.be|lydfil|\bfil:\S+\.(mp4|webm|mp3|m4a)/i.test(all)) return "vid";
   if (/hvem tager ordet|lykkehjul|træk en elev/i.test(all)) return "spk";
   if (/^(lav |nye |find )?(grupper|makkere|makkerpar)\b/i.test(t)) return "grp";
   if (/billede|plakat|vis på tavlen/i.test(t)) return "img";
@@ -293,6 +294,16 @@ function klNewModal(F) {
     const t = e.target.closest("[data-ktype]");
     if (!t) return;
     closeModal();
+    if (t.dataset.ktype === "vid" && typeof vidModal === "function")
+      return vidModal((n, min, src) => {
+        const c = course(),
+          it = c.items.find((y) => y.id === F.it.id),
+          les = it && klLes(it, F.les.key);
+        if (!les) return;
+        checkpoint();
+        klWrite(it, les, [...les.blocks, klMake(n, min, [src])]);
+        klDone("🎬 Klodsen er sat ind");
+      });
     klEdit({ it: F.it, key: F.les.key, bi: -1, type: t.dataset.ktype });
   };
 }

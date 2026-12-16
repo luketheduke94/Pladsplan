@@ -100,7 +100,7 @@ async def main():
     ok('tidslinjens begivenheder følger med', await pg.evaluate("myLists('tl').some(l=>l.iid==='i1'&&l.rows.length===2)"))
     # ---------- ny klods
     await pg.click('[data-it="i2"] [data-knew]'); await pg.wait_for_timeout(200)
-    ok('ny klods: 12 typer', await pg.locator('#modalCard [data-ktype]').count()==12)
+    ok('ny klods: 13 typer (med video/lyd)', await pg.locator('#modalCard [data-ktype]').count()==13)
     await pg.evaluate(AXE); ax=await pg.evaluate(AXEQ,'#modalCard'); ok('axe: typer uden alvorlige fund', ax==[], ax)
     await pg.click('[data-ktype="fd"]'); await pg.wait_for_timeout(200)
     await pg.fill('#klFd_b','Læs videre'); await pg.fill('#klFd_u','Skriv et digt'); await pg.click('#modalCard [data-kx="ok"]'); await pg.wait_for_timeout(200)

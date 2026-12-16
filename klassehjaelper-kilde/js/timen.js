@@ -356,7 +356,7 @@ function renderProg(el, big) {
       }
       ${
         big
-          ? (p.min || p.quiz || (typeof BB_RX === "object" && BB_RX.test(p.t))) && !p.done && !other
+          ? (p.min || p.quiz || (typeof BB_RX === "object" && BB_RX.test(p.t)) || (typeof vidOfPoint === "function" && vidOfPoint(p))) && !p.done && !other
             ? `<button class="pg-play ${TM.prog && TM.prog.i === i && TM.prog.k === today() && TM.run ? "on" : ""}" data-pgi="play" title="Start punktet: timer på ${p.min} min, og tavlen viser det, punktet skal bruge" aria-label="Start ${esc(p.t)}">▶</button>`
             : ""
           : `<span class="pg-act">${p.min ? `<button class="icon-btn xs" data-pgi="timer" title="Start timer">⏳</button>` : ""}<button class="icon-btn xs" data-pgi="up" title="Op">↑</button><button class="icon-btn xs" data-pgi="del" title="Fjern">✕</button></span>`
@@ -376,7 +376,7 @@ function renderProg(el, big) {
       })
       .join(
         "",
-      )}<button class="chip-btn" data-pg="saveTpl" title="Gem dagens program, så du kan hente det igen en anden dag">💾 Gem som skabelon</button></div>`;
+      )}<button class="chip-btn" data-pg="vid" title="Læg en video eller lydfil i programmet">🎬 Video/lyd</button><button class="chip-btn" data-pg="saveTpl" title="Gem dagens program, så du kan hente det igen en anden dag">💾 Gem som skabelon</button></div>`;
   el.innerHTML = h;
 }
 function progAdd(text, min) {

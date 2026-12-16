@@ -246,6 +246,12 @@ function progPlay(i) {
     quizUse(p.quiz);
     return progShow();
   }
+  // video/lyd (2.57): YouTube-link, fil eller "Se klip 2:10–5:30" med et link i lektionen
+  const vv = typeof vidOfPoint === "function" ? vidOfPoint(p) : null;
+  if (vv) {
+    TM.prog = null;
+    return vidStart(vv, p.t.replace(/^🎬\s*/, ""), i);
+  }
   // brain break: en tilfældig brain break og dens egen tid
   if (BB_RX.test(p.t)) {
     if (typeof bbPick === "function") bbPick();

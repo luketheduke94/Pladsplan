@@ -6557,3 +6557,77 @@ body.kl-dragging * {
 .gpairs.dense .gpair-h {
   font-size: clamp(14px, 2.2vh, 24px);
 }
+
+/* 🎬 video og lyd (2.57) */
+.vid-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: clamp(16px, 2.6vh, 32px);
+  margin-bottom: 1vh;
+}
+.vid-range {
+  font-size: 0.7em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.vid-state {
+  font-size: 0.7em;
+  color: var(--ok);
+  font-weight: 700;
+}
+.vid-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100% - 14vh);
+  margin: 0 auto;
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.vid-box iframe,
+.vid-box video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.vid-box.audio {
+  aspect-ratio: auto;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
+  gap: 2vh;
+  padding: 4vh;
+}
+.vid-box.audio audio {
+  width: min(100%, 720px);
+}
+.vid-note {
+  font-size: 14vh;
+  line-height: 1;
+}
+.vid-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 1.5vh;
+}
+.vid-ctl .b {
+  min-height: 48px;
+  font-size: clamp(14px, 2vh, 22px);
+}
+.vid-off {
+  display: grid;
+  place-items: center;
+  gap: 2vh;
+  text-align: center;
+  padding: 6vh 2vw;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: clamp(16px, 2.6vh, 28px);
+}

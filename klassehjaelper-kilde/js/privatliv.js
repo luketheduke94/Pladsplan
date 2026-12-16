@@ -108,6 +108,7 @@ function deleteAllModal() {
       [CFG.storeKey, IDB_MARK, PP_KEY, CFG.storeKey + "_nød", "kh_theme", "pp_q3d", "pp_anim", "pp_big3d"].forEach((k) => localStorage.removeItem(k));
       try {
         indexedDB.deleteDatabase(DATA_DB);
+        indexedDB.deleteDatabase("kh_media"); // video- og lydfiler (2.57)
       } catch (e) {}
     } catch (e) {}
     window.__khWiped = true; // intet må gemmes igen, før siden er genindlæst

@@ -420,6 +420,7 @@ input[type="text"],
 input[type="number"],
 input[type="search"],
 input[type="date"],
+input[type="url"],
 select,
 textarea {
   border: 1.5px solid var(--line2);
