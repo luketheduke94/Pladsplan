@@ -55,7 +55,6 @@
     "'sha256-ugxstSlRfX4oba3NaNN/9SIKpjjkrCzX/LMWquWAkk0='",
     "'sha256-LKUrWqlDmmYQTuLfaAtAFa78tBoctHuz9+FWTwwo4DI='",
     "'sha256-n5SPiKdm/wS7UzomSpE0EF1dhvBcjzlZktye4r5DYGM='",
-    "'sha256-ozuyytKms8dT89F9rA9VNkYrB/TQ+tZbStPUHYGURBk='",
     "'sha256-qNQ+QxRjaEr+O02rLLpVS5zLTskETzTSStsdTt6n2mg='",
     "'sha256-xYtGpMeWwLivzPd1kdW4dbaJa0XUArvOjKpvU2JEezg='",
     "kh:config",
@@ -103,6 +102,7 @@
     "kh:tavlevindue",
     "kh:pladser",
     "kh:opstart",
-    "kh:start"
+    "kh:start",
+    "'sha256-GcUxeW8/H6kQA5P0Wo0oc4/axQ1fAx0pop42IcZ3McM='"
   ]
 }

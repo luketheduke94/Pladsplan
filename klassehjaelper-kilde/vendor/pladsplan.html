@@ -769,6 +769,44 @@ details.tip p {
   display: inline-block;
   margin: 16px 0 0 18px;
 }
+/* 📷 baggrund i Lokale (KH 2.59): billedet ligger nedtonet bag gitteret/bordene, kun mens lokalet redigeres */
+.lok-bg {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  transform-origin: 50% 50%;
+}
+.gwrap.has-bg .grid,
+#freeBox.has-bg svg {
+  position: relative;
+  z-index: 1;
+}
+.gwrap.has-bg .cell:not(.seat):not(.furn) {
+  background: transparent;
+  border-color: rgba(60, 50, 90, 0.28);
+}
+#freeBox.has-bg {
+  position: relative;
+}
+#bgPop .bg-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 52px;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+  font-size: 13px;
+}
+#bgPop .bg-row input[type="range"] {
+  width: 100%;
+}
+#bgPop .bg-row output {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #6b6580);
+}
 .ins {
   position: absolute;
   width: 16px;
@@ -2373,6 +2411,10 @@ html.embed #btnShOff {
                 <span class="sp"></span>
                 <span id="seatCount" class="chip"></span>
                 <button class="b soft" id="btnNumTop" title="Vælg selv, hvilke pladser har hvilke numre">🔢 Numre</button>
+                <details class="menu" id="mBg">
+                  <summary class="b soft" title="Et foto eller en plantegning af lokalet bag gitteret">📷 Baggrund</summary>
+                  <div class="menu-pop" id="bgPop" style="min-width: 300px; padding: 8px"></div>
+                </details>
                 <details class="menu" id="mPreset">
                   <summary class="b soft">🗂 Opstillinger</summary>
                   <div class="menu-pop" id="presetPop" style="min-width: 300px"></div>
@@ -4239,8 +4281,26 @@ function normLayout(L) {
   if (Array.isArray(L.order)) L.order = L.order.filter((x) => typeof x === "string" && x.length <= 12).slice(0, 400);
   else delete L.order;
   if (L.order && !L.order.length) delete L.order;
+  L.bg = bgClean(L.bg);
+  if (!L.bg) delete L.bg;
   return L;
 }
+// 📷 baggrund i Lokale: { src (data-URL, jpeg/png/webp), op, x, y (% af feltet), s (bredde i forhold til feltet), r (grader), lock }
+const BG_MAX = 2000000;
+function bgClean(b) {
+  if (!b || typeof b !== "object" || typeof b.src !== "string") return null;
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.src) || b.src.length > BG_MAX) return null;
+  const n = (v, lo, hi, d) => (typeof v === "number" && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  return { src: b.src, op: n(b.op, 0.1, 0.9, 0.35), x: n(b.x, -60, 60, 0), y: n(b.y, -60, 60, 0), s: n(b.s, 0.2, 4, 1), r: n(b.r, -180, 180, 0), lock: b.lock === true };
+}
+// kopi af lokalet uden baggrundsbilledet (til planens uger og gemte opstillinger – billedet hører kun til lokalet)
+const noBg = (L) => {
+  const c = clone(L);
+  delete c.bg;
+  return c;
+};
+const bgStyle = (b) => `left:${50 + b.x}%;top:${50 + b.y}%;width:${b.s * 100}%;transform:translate(-50%,-50%) rotate(${b.r}deg);opacity:${b.op}`;
+const bgImg = (L) => (L.bg ? `<img class="lok-bg" id="lokBg" alt="" src="${L.bg.src}" style="${bgStyle(L.bg)}">` : "");
 function normalizeClass(c) {
   const hadRooms = Array.isArray(c.rooms) && c.rooms.length > 0;
   c = Object.assign(emptyClass(c.className), ownObj(c));
@@ -4255,7 +4315,8 @@ function normalizeClass(c) {
     r.layout = normLayout(r.layout);
     if (r.plan && r.plan.weeks)
       r.plan.weeks.forEach((w) => {
-        w.layout = w.layout ? normLayout(w.layout) : clone(r.layout);
+        w.layout = w.layout ? normLayout(w.layout) : noBg(r.layout);
+        delete w.layout.bg;
       });
     else r.plan = null;
   });
@@ -4491,7 +4552,7 @@ $("roomName").addEventListener("input", (e) => {
 });
 $("btnAddRoom").onclick = () => {
   checkpoint();
-  C.rooms.push({ name: "Lokale " + (C.rooms.length + 1), layout: clone(C.layout), plan: null });
+  C.rooms.push({ name: "Lokale " + (C.rooms.length + 1), layout: noBg(C.layout), plan: null });
   switchRoom(C.rooms.length - 1);
   showTab("lokale");
   toast("Nyt lokale oprettet med en kopi af bordopstillingen. Ret den til, og lav en plan.");
@@ -4538,7 +4599,7 @@ $("className").addEventListener("input", (e) => {
 });
 $("btnAddClass").onclick = () => {
   const c = emptyClass("Ny klasse " + (DB.classes.length + 1));
-  c.layout = clone(C.layout);
+  c.layout = noBg(C.layout);
   c.rooms[0].layout = c.layout;
   c.weeks = clone(C.weeks);
   DB.classes.push(c);
@@ -5261,7 +5322,7 @@ function renumber(change) {
       s[nn > 0 ? nn : k] = w.seats[k];
     }
     w.seats = s;
-    w.layout = clone(C.layout);
+    w.layout = noBg(C.layout);
   });
 }
 
@@ -5676,7 +5737,7 @@ function renderGrid() {
     ins += `<button class="ins del" data-del="r" data-k="${r}" style="top:${r * 33 + 7}px;left:${W + 5}px" title="Fjern række ${r + 1}" aria-label="Fjern række ${r + 1}">−</button>`;
   for (let c = 0; c < L.cols; c++)
     ins += `<button class="ins del" data-del="c" data-k="${c}" style="left:${c * 33 + 7}px;top:${H + 5}px" title="Fjern kolonne ${c + 1}" aria-label="Fjern kolonne ${c + 1}">−</button>`;
-  const grid = `<div class="gwrap"><div id="grid" class="grid" style="grid-template-columns:repeat(${L.cols},30px)">${cells}</div>${ins}</div>`;
+  const grid = `<div class="gwrap${L.bg ? " has-bg" : ""}">${bgImg(L)}<div id="grid" class="grid" style="grid-template-columns:repeat(${L.cols},30px)">${cells}</div>${ins}</div>`;
   let h;
   if (L.board === "top") h = bar + grid;
   else if (L.board === "bottom") h = grid + `<div style="margin-top:4px">${bar}</div>`;
@@ -5797,10 +5858,120 @@ function renderLokale() {
     ? "Pladserne nummereres fra tavlen. <b>Sidekammerater</b> er dem ved samme bord og dem ved et bord lige ved siden af, der vender samme vej. <b>Tæt på</b> er pladser inden for cirka én plads til siden og ét bord foran eller bagved."
     : "Pladserne nummereres række for række fra tavlen. Pladser ved siden af hinanden, der vender samme vej, er <b>sidekammerater</b>. Alle felter lige omkring en plads, også foran, bagved og skråt, tæller som <b>tæt på</b>.";
   renderPresetPop();
+  renderBgPop();
   if (free) renderFree();
   else renderGrid();
   renderRoomFit();
 }
+// 📷 Baggrund: vælg billede, justér (gennemsigtighed, størrelse, placering, drejning), lås, fjern
+const BG_SL = [
+  ["op", "Gennemsigtighed", 10, 90, 5, (v) => v + " %", (v) => v / 100, (b) => Math.round(b.op * 100)],
+  ["s", "Størrelse", 20, 400, 5, (v) => v + " %", (v) => v / 100, (b) => Math.round(b.s * 100)],
+  ["x", "Vandret", -60, 60, 1, (v) => v, (v) => v, (b) => Math.round(b.x)],
+  ["y", "Lodret", -60, 60, 1, (v) => v, (v) => v, (b) => Math.round(b.y)],
+  ["r", "Drej", -180, 180, 1, (v) => v + "°", (v) => v, (b) => Math.round(b.r)],
+];
+function renderBgPop() {
+  const el = $("bgPop");
+  if (!el) return;
+  const b = C.layout.bg;
+  if (!b) {
+    el.innerHTML = `<div class="hint">Læg et foto, en tegning eller en plantegning af lokalet bag gitteret, og tegn bordene oven på.</div>
+      <button id="bgPick">📷 Vælg billede…</button>
+      <div class="hint">Brug et billede uden elever. Billedet bliver på denne computer og vises kun her i Lokale.</div>`;
+    return;
+  }
+  el.innerHTML =
+    BG_SL.map(([k, n, lo, hi, st, fmt, , get]) => `<label class="bg-row"><span>${n}</span><input type="range" data-bg="${k}" min="${lo}" max="${hi}" step="${st}" value="${get(b)}" ${b.lock ? "disabled" : ""} aria-label="${n}"><output>${fmt(get(b))}</output></label>`).join("") +
+    `<label><input type="checkbox" id="bgLock" ${b.lock ? "checked" : ""}><span>🔒 Lås billedet, når det passer</span></label>
+    <div class="sep"></div><button id="bgPick">🔄 Andet billede…</button><button id="bgDel">🗑 Fjern baggrunden</button>`;
+}
+// billedet gøres mindre (højst 1600 px) og gemmes som jpeg
+function bgLoad(file) {
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type)) return rej(new Error("type"));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(img.naturalWidth * k));
+      cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = cv.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      let q = 0.78,
+        d = cv.toDataURL("image/jpeg", q);
+      while (d.length > BG_MAX && q > 0.3) d = cv.toDataURL("image/jpeg", (q -= 0.15));
+      d.length > BG_MAX ? rej(new Error("stor")) : res(d);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      rej(new Error("læs"));
+    };
+    img.src = url;
+  });
+}
+$("bgPop").addEventListener("click", (e) => {
+  if (e.target.closest("#bgPick")) {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.onchange = async () => {
+      try {
+        const src = await bgLoad(inp.files[0]);
+        checkpoint();
+        const old = C.layout.bg;
+        C.layout.bg = bgClean({ src, op: old ? old.op : 0.35, x: 0, y: 0, s: 1, r: 0 });
+        persist();
+        renderLokale();
+        toast("Billedet ligger bag gitteret. Justér det under 📷 Baggrund, og lås det, når det passer.");
+      } catch (err) {
+        toast("Billedet kunne ikke læses. Prøv et JPG- eller PNG-billede.", "bad");
+      }
+    };
+    inp.click();
+    return;
+  }
+  if (e.target.closest("#bgDel")) {
+    checkpoint();
+    delete C.layout.bg;
+    persist();
+    renderLokale();
+    toast("Baggrunden er fjernet. Brug Fortryd, hvis det var en fejl.");
+  }
+});
+let bgUndoTaken = false;
+$("bgPop").addEventListener("input", (e) => {
+  const b = C.layout.bg;
+  if (!b) return;
+  if (e.target.id === "bgLock") return;
+  const k = e.target.dataset.bg,
+    S = BG_SL.find((x) => x[0] === k);
+  if (!S || b.lock) return;
+  if (!bgUndoTaken) {
+    checkpoint();
+    bgUndoTaken = true;
+  }
+  b[k] = S[6](+e.target.value);
+  e.target.nextElementSibling.textContent = S[5](+e.target.value);
+  const img = $("lokBg");
+  if (img) img.setAttribute("style", bgStyle(b));
+});
+$("bgPop").addEventListener("change", (e) => {
+  const b = C.layout.bg;
+  if (!b) return;
+  if (e.target.id === "bgLock") {
+    checkpoint();
+    b.lock = e.target.checked;
+    persist();
+    return renderBgPop();
+  }
+  bgUndoTaken = false;
+  persist();
+});
 // Passer lokalet ikke til klassen (fx et lokale til 44 og en klasse på 20), foreslås en opstilling.
 function renderRoomFit() {
   let el = $("roomFit");
@@ -5867,7 +6038,8 @@ function renderFree(dragging) {
   if (!L.objs) L.objs = [];
   $("roomW").value = L.roomW;
   $("roomH").value = L.roomH;
-  $("freeBox").innerHTML = svg2d({ layout: L, seats: {} }, { edit: true });
+  $("freeBox").innerHTML = bgImg(L) + svg2d({ layout: L, seats: {} }, { edit: true });
+  $("freeBox").classList.toggle("has-bg", !!L.bg);
   const G = geometry(L);
   $("seatCount2").textContent = G.n + " pladser · " + C.students.length + " elever";
   const hasT = selT >= 0 && L.free[selT],
@@ -6314,7 +6486,7 @@ $("presetPop").addEventListener("click", (e) => {
       return;
     }
     checkpoint();
-    C.presets.push({ name, layout: clone(C.layout) });
+    C.presets.push({ name, layout: noBg(C.layout) });
     persist();
     renderPresetPop();
     toast(`Opstillingen "${name}" er gemt.`);
@@ -6339,10 +6511,12 @@ $("presetPop").addEventListener("click", (e) => {
     return;
   }
   checkpoint();
-  const keep = { windows: C.layout.windows };
+  const keep = { windows: C.layout.windows },
+    bg = C.layout.bg;
   if (b.dataset.p !== undefined) C.layout = clone(C.presets[+b.dataset.p].layout);
   else if (b.dataset.b === "example") C.layout = Object.assign(presetLayout(), keep);
   else C.layout = templateLayout(b.dataset.b, N);
+  if (bg) C.layout.bg = bg; // baggrundsbilledet hører til lokalet og bliver, når opstillingen skiftes
   selT = selO = -1;
   layoutChanged();
   toast("Opstillingen er skiftet. Uger, der allerede har en plan, beholder deres gamle opstilling.", "info");
@@ -7222,11 +7396,11 @@ async function generate(fromKey) {
     const ch = changeWeeks();
     if (k && ch.size && !ch.has(wl[k].w)) {
       const prev = plan[plan.length - 1];
-      plan.push({ y: wl[k].y, w: wl[k].w, seats: clone(prev.seats), layout: clone(prev.layout), same: prev.same || prev.w });
+      plan.push({ y: wl[k].y, w: wl[k].w, seats: clone(prev.seats), layout: noBg(prev.layout), same: prev.same || prev.w });
       continue;
     }
     const best = solveWeek(M, ctxFrom(plan));
-    plan.push({ y: wl[k].y, w: wl[k].w, seats: arrToSeats(M, best.p), layout: clone(C.layout) });
+    plan.push({ y: wl[k].y, w: wl[k].w, seats: arrToSeats(M, best.p), layout: noBg(C.layout) });
     if (best.hard > 0) problems.push(wl[k].w);
   }
   $("prog").style.width = "100%";
@@ -7536,7 +7710,7 @@ function svg2d(wk, opt) {
     Y = (y) => M + y * S;
   const f1 = (v) => Math.round(v * 10) / 10;
   let s = `<svg viewBox="0 0 ${f1(W)} ${f1(H)}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,system-ui,sans-serif"${opt.edit ? ' style="touch-action:none"' : ""}>`;
-  s += `<rect x="6" y="6" width="${f1(W - 12)}" height="${f1(H - 12)}" rx="14" fill="${THEME.room}" stroke="${THEME.roomLine}" stroke-width="2"/>`;
+  s += `<rect x="6" y="6" width="${f1(W - 12)}" height="${f1(H - 12)}" rx="14" fill="${THEME.room}"${opt.edit && L.bg ? ' fill-opacity="0.25"' : ""} stroke="${THEME.roomLine}" stroke-width="2"/>`;
   const bl = Math.min(320, (L.board === "left" || L.board === "right" ? H : W) * 0.5);
   if (L.board === "top")
     s += `<rect x="${W / 2 - bl / 2}" y="18" width="${bl}" height="22" rx="5" fill="${THEME.board}"/><text x="${W / 2}" y="34" text-anchor="middle" font-size="13" fill="${THEME.boardText}" font-weight="700">TAVLE</text>`;

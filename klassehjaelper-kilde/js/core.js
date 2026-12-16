@@ -221,8 +221,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.58.0";
+const KH_VERSION = "2.59.0";
 const KH_NEWS = [
+  [
+    "2.59.0",
+    "december 2026",
+    [
+      "📷 Lokale fra et foto: i Pladser → Lokale kan du lægge et foto eller en plantegning af klasselokalet bag gitteret og tegne bordene oven på. Justér gennemsigtighed, størrelse, placering og drejning, og lås billedet, når det passer. Brug et billede uden elever – det vises kun, mens du tegner lokalet.",
+    ],
+  ],
   [
     "2.58.0",
     "december 2026",
