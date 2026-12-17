@@ -18,7 +18,7 @@ printf '{"version": "%s", "date": "%s"}' "$NY" "$(date +%F)" > "$REPO/klassehjae
 sed -i "s/klassehjaelper-[0-9.]*\"/klassehjaelper-$NY\"/" "$REPO/klassehjaelper/sw.js"
 cp DATAMODEL.md "$REPO/klassehjaelper/DATAMODEL.md" 2>/dev/null || true
 cd "$REPO"
-git add -A klassehjaelper klassehjaelper-kilde .github .gitignore 2>/dev/null || git add -A klassehjaelper klassehjaelper-kilde
+git add -A klassehjaelper klassehjaelper-kilde dist/pladsplanlaegger.html .github .gitignore 2>/dev/null || git add -A klassehjaelper klassehjaelper-kilde
 git commit -q -F - <<MSG2
 $MSG
 
