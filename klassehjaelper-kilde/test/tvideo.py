@@ -93,7 +93,7 @@ async def main():
     # ---------- klods i Forløb
     await pg.evaluate("""()=>{const c=cls(); c.courses=[{id:'k1',title:'Rummet',color:'#4338ca',items:[{id:'i1',week:51,title:'Månen',acts:['Mandag\\n1. Opstart (5 min)'],goals:[],hw:[],mats:[],notes:[],glos:[],links:[],msg:[],fm:[]}]}]; save(); flSel='k1'; showTab('forloeb'); renderForloeb();}""")
     await pg.click('[data-kl="lib"]'); await pg.wait_for_timeout(300)
-    await pg.click('[data-it="i1"] [data-knew]'); await pg.click('[data-ktype="vid"]'); await pg.wait_for_timeout(200)
+    await pg.click('[data-it="i1"] [data-knew]'); await pg.click('[data-kcatnew="media"]'); await pg.click('[data-ktype="vid"]'); await pg.wait_for_timeout(200)
     await pg.fill('#vdN','Apollo 11'); await pg.fill('#vdU','https://youtu.be/dQw4w9WgXcQ'); await pg.fill('#vdS','1:00'); await pg.fill('#vdE','3:30'); await pg.click('#modalCard [data-vdx="ok"]'); await pg.wait_for_timeout(300)
     a=await pg.evaluate("course().items[0].acts[0]")
     ok('🎬 klods: "Apollo 11 (3 min): https://youtu.be/… 1:00–3:30"', '2. Apollo 11 (3 min): https://youtu.be/dQw4w9WgXcQ 1:00–3:30' in a, a)

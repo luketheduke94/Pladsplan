@@ -42,6 +42,7 @@ async def main():
     await pg.evaluate("dayToProgram(dayEntries(course().items[0].acts)[0], course(), course().items[0])"); await pg.wait_for_timeout(100)
     await pg.evaluate("showTab('timen'); progPlay(0)"); await pg.wait_for_timeout(400)
     ok('lektion fra forløbet startet: tavlen får Western', await pg.evaluate("document.getElementById('board').dataset.bt")=='western')
+    ok('tydeligt tema: ramme om tavlen, farvet bjælke og kant om panelerne', await pg.evaluate("(()=>{const b=document.getElementById('board'),p=document.querySelector('#bdGrid .bd-pane'),t=document.querySelector('#board .bd-top');return getComputedStyle(b).borderTopWidth==='10px' && getComputedStyle(p).borderTopWidth==='4px' && getComputedStyle(t).backgroundImage.includes('gradient') && getComputedStyle(p).backgroundImage.includes('svg')})()"))
     ok('overskriften bruger temaets skrift', 'KH Rye' in await pg.evaluate("getComputedStyle(document.getElementById('bdTitle')).fontFamily"))
     ok('timerens tal bruger ikke temaets skrift', 'Rye' not in await pg.evaluate("getComputedStyle(document.querySelector('#bdGrid .bd-pane')).fontFamily"))
     ok('skriften ligger i filen (ingen hentning)', await pg.evaluate("document.fonts.check('16px \"KH Rye\"')") and not reqs, reqs)

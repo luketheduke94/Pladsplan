@@ -115,6 +115,7 @@ const VDB = V.obj({
   bd: V.obj({ hc: V.bool, z: V.num }),
   tabsOff: V.arr(SHORT, 40),
   lib: V.arr(V.obj({ id: SHORT, lines: V.arr(V.str(400), 40), src: V.nul(V.str(200)), at: V.nul(SHORT) }), 600), // 🧱 gemte klodser (2.54)
+  libCat: V.map(SHORT, 2000), // 🗂 aktivitetens kategori i biblioteket, valgt af læreren (2.60)
   ferie: V.nul(V.obj({ src: SHORT, at: SHORT, list: V.arr(V.any, 200) })),
   myskema: V.nul(
     V.obj({

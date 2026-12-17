@@ -2943,7 +2943,7 @@ body.pp-empty #ppFrame {
 /* ---------- tavletilstand ---------- */
 .bd-view {
   display: flex;
-  gap: 4px;
+  gap: 8px;
 }
 .bd-view .icon-btn {
   font-weight: 800;
@@ -2953,7 +2953,8 @@ body.pp-empty #ppFrame {
   border-color: #f5a524;
 }
 .bd-top {
-  max-height: 220px;
+  /* høj nok til tre rækker moduler + værktøjslinjen, så knapperne ikke klippes i bunden */
+  max-height: 400px;
   transition: opacity 0.4s, max-height 0.4s, padding 0.4s;
 }
 /* værktøjslinjen forsvinder, når musen står stille i fuld skærm */
@@ -5103,7 +5104,7 @@ button.pg-min.none {
 /* ================= tavlens værktøjer (2.43, js/tavlevaerk.js) ================= */
 .bd-tools {
   display: flex;
-  gap: 4px;
+  gap: 8px;
 }
 .bd-tools .icon-btn.on {
   background: var(--soft);
@@ -6367,17 +6368,112 @@ body.kl-dragging * {
 .kl-lib input[type="search"] {
   width: 100%;
 }
-.kl-sels {
-  display: flex;
-  flex-wrap: wrap;
+/* 🗂 kategorier i biblioteket (2.60) */
+.kc-top {
+  display: grid;
   gap: 8px;
 }
-.kl-sels:empty {
+.kc-top:empty {
   display: none;
 }
-.kl-sels select {
-  flex: 1 1 120px;
+.kc-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kc-nav h4 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+.kc-nav span {
+  white-space: nowrap;
+}
+.kc-seg {
+  display: flex;
+  gap: 4px;
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 4px;
+}
+.kc-seg button {
+  flex: 1;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  background: transparent;
+  color: var(--ink2);
+  cursor: pointer;
+}
+.kc-seg button.on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.kc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+.kc {
   min-width: 0;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.kc:hover,
+.kc:focus-visible {
+  border-color: var(--c);
+  background: var(--soft);
+}
+.kc i {
+  grid-row: 1 / 3;
+  font-style: normal;
+  font-size: 18px;
+}
+.kc b {
+  font-size: 14px;
+  line-height: 1.2;
+  hyphens: auto;
+}
+.kc small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kc-new {
+  grid-column: 1 / 3;
+}
+.kl-var {
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--soft);
+  cursor: pointer;
+}
+.kl-vars {
+  display: grid;
+  gap: 4px;
+  margin: -4px 0 4px 16px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line2);
 }
 .kl-tip {
   margin: 0;
@@ -6402,7 +6498,7 @@ body.kl-dragging * {
 }
 .klb {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto auto;
   gap: 8px;
   align-items: center;
   padding: 4px 4px 4px 8px;

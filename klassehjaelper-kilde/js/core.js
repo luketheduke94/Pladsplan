@@ -221,8 +221,18 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.59.0";
+const KH_VERSION = "2.60.0";
 const KH_NEWS = [
+  [
+    "2.60.0",
+    "december 2026",
+    [
+      "🗂 Biblioteket i Forløb er ryddet op: det viser først ti kategorier (fx Opstart og brainstorm, Skriveøvelser, Tale og samarbejde), og ens aktiviteter fra flere forløb står som én med \"varianter\". Kun dit fag som standard – \"Alle fag\" viser resten. Flyt en aktivitet til en anden kategori i klodsens ⋯.",
+      "➕ Ny aktivitet: vælg først kategori, så typen.",
+      "🎨 Tavle-temaerne er meget tydeligere: ramme om tavlen, farvet bjælke, paneler med kant og en silhuet (ørken, planet, borg) samt temaets farve på knapperne.",
+      "📺 Knaprækken øverst på tavlen flugter nu, og den bliver ikke længere klemt i bunden af bjælken.",
+    ],
+  ],
   [
     "2.59.0",
     "december 2026",

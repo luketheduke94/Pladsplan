@@ -39,7 +39,52 @@ const KL_DESC = {
   bb: "Bevægelse",
   vid: "YouTube eller fil",
 };
-const KL = { open: false, q: "", k: "", hold: "", cls: "", n: 60, act: null, list: [] };
+const KL = { open: false, q: "", cat: "", all: false, exp: "", n: 60, act: null, list: [] };
+/* kategorier (2.60): biblioteket viser først ti overordnede kategorier i stedet for alle klodser.
+   [id, ikon, navn, klodstyper til "Ny aktivitet", standardnavn, standardminutter] */
+const KL_CAT = [
+  ["start", "💡", "Opstart og brainstorm", ["ins", "img", "tim"], "Opstart", 5],
+  ["read", "📖", "Læsning", ["tim", "ins"], "Læs", 20],
+  ["write", "✍️", "Skriveøvelser", ["tim", "ins"], "Skriv", 20],
+  ["talk", "🗣️", "Tale og samarbejde", ["cl", "spk", "grp", "ins"], "", 10],
+  ["words", "🔤", "Ord og gloser", ["glos", "quiz"], "", 5],
+  ["quiz", "🧠", "Quiz og repetition", ["quiz", "ins"], "", 5],
+  ["think", "🧩", "Overblik og tænkeskemaer", ["think", "tl"], "", 10],
+  ["media", "🎬", "Video og lyd", ["vid", "img"], "", 10],
+  ["move", "🤸", "Pauser og bevægelse", ["bb", "ins"], "", 3],
+  ["end", "✅", "Afslutning", ["fd", "ins"], "Opsamling", 5],
+];
+const klCatDef = (id) => KL_CAT.find((c) => c[0] === id) || null;
+// nøglen for "samme aktivitet": navnet uden anførselstegn, store/små bogstaver og ekstra mellemrum
+const klCatKey = (t) =>
+  "t:" +
+  richPlain(String(t))
+    .toLowerCase()
+    .replace(/["“”'‘’]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+// kategorien findes ud fra klodstypen og ordene i navn og tekst (læreren kan flytte en aktivitet – DB.libCat)
+function klCatAuto(e) {
+  const s = (e.t + " " + (e.d || []).join(" ")).toLowerCase(),
+    k = e.k;
+  if (k === "vid" || /\b(video|film|klip|lydfil|podcast)/.test(s)) return "media";
+  if (k === "bb" || /brain ?break|\bsang\b|synge|bevæg|\bleg\b|dans/.test(s)) return "move";
+  if (k === "fd" || /exit ?ticket|opsamling|evaluering|når du er færdig|afrunding/.test(s)) return "end";
+  if (k === "quiz" || /quiz|bingo|\btest\b|kahoot|repetition/.test(s)) return "quiz";
+  if (k === "glos" || /glose|\bwords?\b|ordforråd|vocabulary/.test(s)) return "words";
+  if (k === "think" || k === "tl" || /tænkeskema|tidslinje|venn|tankekort|mindmap|kildekritik|t-skema|kwl/.test(s)) return "think";
+  if (k === "cl" || k === "spk" || k === "grp" || /debat|fremlæg|ordet rundt|samtale|diskut|tænk-par|mix-par|møde på midten|rollespil|interview/.test(s)) return "talk";
+  if (/brainstorm|opstart|padlet|hvad ved i|hvad ser i|forforståelse|intro/.test(s)) return "start";
+  if (/skriv|dagbog|\bbrev|plakat|digt|essay|stil\b|tegn og skriv|indlæg/.test(s)) return "write";
+  if (/læs|lytte|read/.test(s)) return "read";
+  return "start";
+}
+const klCatMap = () => (DB.libCat = DB.libCat && typeof DB.libCat === "object" && !Array.isArray(DB.libCat) ? DB.libCat : {});
+const klCatOf = (e) => {
+  const o = klCatMap()[klCatKey(e.t)];
+  return klCatDef(o) ? o : klCatAuto(e);
+};
 const LIB_MAX = 500;
 
 /* ---------- en lektions klodser ---------- */
@@ -187,6 +232,7 @@ function klBlockHtml(it, les, g, bi) {
         bi < les.blocks.length - 1 ? `<button data-kop="down">↓ Flyt ned</button>` : "",
         `<button data-kop="dup">⧉ Kopiér</button>`,
         `<button data-kop="save">🧱 Gem i biblioteket</button>`,
+        `<button data-kop="cat">🗂 Kategori i biblioteket…</button>`,
         "sep",
         `<button data-kop="del" class="danger">🗑 Fjern</button>`,
       ],
@@ -240,6 +286,7 @@ function klOp(op, F) {
   if (!g) return;
   if (op === "edit") return klEdit({ it: F.it, key: les.key, bi, lines: g });
   if (op === "save") return klSave(g, F.c);
+  if (op === "cat") return klCatModal(klInfo(g).t);
   checkpoint();
   if (op === "up" && bi > 0) [G[bi - 1], G[bi]] = [G[bi], G[bi - 1]];
   else if (op === "down" && bi < G.length - 1) [G[bi + 1], G[bi]] = [G[bi], G[bi + 1]];
@@ -282,15 +329,23 @@ function klSave(g, c) {
 }
 
 /* ---------- ny klods og ret klods ---------- */
-function klNewModal(F) {
+function klNewModal(F, cat) {
+  const C = cat && klCatDef(cat);
   const m = openModal(
-    `<h3>➕ Ny klods</h3><p class="small muted">Vælg, hvad klodsen skal være.</p>
-    <div class="kl-types">${KL_NEW.map((k) => `<button class="kl-type t-${k}" data-ktype="${k}"><span class="kl-ti">${KL_T[k].i}</span><b>${KL_T[k].n}</b><small>${KL_DESC[k]}</small></button>`).join("")}</div>
+    C
+      ? `<h3>${C[1]} Ny aktivitet: ${esc(C[2])}</h3><p class="small muted">Vælg, hvordan den skal vises.</p>
+    <div class="kl-types">${C[3].map((k) => `<button class="kl-type t-${k}" data-ktype="${k}"><span class="kl-ti">${KL_T[k].i}</span><b>${KL_T[k].n}</b><small>${KL_DESC[k]}</small></button>`).join("")}</div>
+    <div class="row"><button class="b" data-kx="back">← Kategorier</button><span class="sp"></span><button class="b" data-kx="cancel">Annullér</button></div>`
+      : `<h3>➕ Ny aktivitet</h3><p class="small muted">Hvad slags aktivitet er det?</p>
+    <div class="kl-types">${KL_CAT.map((c) => `<button class="kl-type" data-kcatnew="${c[0]}"><span class="kl-ti">${c[1]}</span><b>${esc(c[2])}</b><small>${c[3].map((k) => KL_T[k].n).join(", ")}</small></button>`).join("")}</div>
     <div class="row"><button class="b" data-kx="cancel">Annullér</button></div>`,
     "wide",
   );
   m.onclick = (e) => {
     if (e.target.closest('[data-kx="cancel"]')) return closeModal();
+    if (e.target.closest('[data-kx="back"]')) return klNewModal(F);
+    const nc = e.target.closest("[data-kcatnew]");
+    if (nc) return klNewModal(F, nc.dataset.kcatnew);
     const t = e.target.closest("[data-ktype]");
     if (!t) return;
     closeModal();
@@ -304,14 +359,44 @@ function klNewModal(F) {
         klWrite(it, les, [...les.blocks, klMake(n, min, [src])]);
         klDone("🎬 Klodsen er sat ind");
       });
-    klEdit({ it: F.it, key: F.les.key, bi: -1, type: t.dataset.ktype });
+    const k = t.dataset.ktype;
+    const o = { it: F.it, key: F.les.key, bi: -1, type: k };
+    // navn og minutter fra kategorien, når klodstypen er en almindelig tekst- eller arbejdsklods
+    if (C && C[4] && (k === "ins" || k === "tim")) Object.assign(o, { t: C[4], min: C[5] });
+    o.cat = C ? C[0] : "";
+    klEdit(o);
+  };
+}
+// flyt en aktivitet til en anden kategori i biblioteket (gælder alle aktiviteter med samme navn)
+function klCatModal(t) {
+  const key = klCatKey(t),
+    cur = klCatMap()[key] || "";
+  const auto = klCatAuto({ t, d: [], k: "" });
+  const m = openModal(
+    `<h3>🗂 Kategori i biblioteket</h3><p class="small muted">"${esc(t)}" står i den kategori, du vælger – også i andre forløb.</p>
+    <div class="kl-types">${KL_CAT.map((c) => `<button class="kl-type ${(cur || "") === c[0] ? "on" : ""}" data-kcatset="${c[0]}" aria-pressed="${cur === c[0]}"><span class="kl-ti">${c[1]}</span><b>${esc(c[2])}</b></button>`).join("")}</div>
+    <div class="row"><button class="b" data-kcatset="">↺ Automatisk (${esc(klCatDef(auto)[2])})</button><span class="sp"></span><button class="b" data-kx="cancel">Annullér</button></div>`,
+    "wide",
+  );
+  m.onclick = (e) => {
+    if (e.target.closest('[data-kx="cancel"]')) return closeModal();
+    const b = e.target.closest("[data-kcatset]");
+    if (!b) return;
+    checkpoint();
+    const M = klCatMap();
+    if (b.dataset.kcatset) M[key] = b.dataset.kcatset;
+    else delete M[key];
+    save();
+    closeModal();
+    if (KL.open) klLibRender();
+    toast(b.dataset.kcatset ? `🗂 Flyttet til ${klCatDef(b.dataset.kcatset)[2]}` : "🗂 Kategorien vælges automatisk igen");
   };
 }
 const KL_DEF = { ins: ["Opstart", 5], tim: ["Arbejd selv", 15], cl: ["", 10], quiz: ["Quiz", 5], glos: ["Gloser", 5], think: ["", 10], tl: ["Tidslinje", 10], grp: ["Grupper", 2], spk: ["Hvem tager ordet", 5], fd: ["Når du er færdig", 0], img: ["Billede på tavlen", 5], bb: ["Brain break", 3] };
 function klEdit(o) {
   const isNew = o.bi < 0,
     k = isNew ? o.type : klInfo(o.lines).k;
-  const f = isNew ? { t: KL_DEF[k][0], min: KL_DEF[k][1], d: [] } : klInfo(o.lines);
+  const f = isNew ? { t: o.t || KL_DEF[k][0], min: o.min !== undefined ? o.min : KL_DEF[k][1], d: [] } : klInfo(o.lines);
   const extra = !isNew
     ? ""
     : k === "cl"
@@ -379,6 +464,11 @@ function klEdit(o) {
       else toast("Lektionen har allerede et tænkeskema – den nye klods står som tekst.", "info");
     }
     const qn = isNew && k === "quiz" ? (klStrip(($("klD").value.split("\n")[0] || "")) || "") : "";
+    // lavet fra en kategori: aktiviteten står i den kategori i biblioteket, også hvis ordene peger et andet sted hen
+    if (isNew && o.cat && klCatDef(o.cat)) {
+      const f2 = klInfo(lines);
+      if (klCatAuto(f2) !== o.cat) klCatMap()[klCatKey(f2.t)] = o.cat;
+    }
     klWrite(it, les, G);
     closeModal();
     klDone(isNew ? "Klodsen er sat ind" : "");
@@ -442,42 +532,80 @@ function klLibAll() {
   });
   return out;
 }
+// fag: som standard kun forløbets eget fag (fx Engelsk) – "Alle fag" viser resten
+const klMyHold = () => {
+  const co = course();
+  return co ? klHoldName(cls(), co) : "";
+};
 function klFilter(L) {
-  const q = KL.q.trim().toLowerCase();
-  return L.filter(
-    (e) =>
-      (!KL.k || e.k === KL.k) &&
-      (!KL.hold || e.hold === KL.hold) &&
-      (!KL.cls || e.cls === KL.cls) &&
-      (!q || (e.t + " " + e.d.join(" ") + " " + (e.meta || "")).toLowerCase().includes(q)),
-  );
+  const q = KL.q.trim().toLowerCase(),
+    h = klMyHold();
+  return L.filter((e) => (KL.all || !h || !e.hold || e.hold === h) && (!q || (e.t + " " + e.d.join(" ") + " " + (e.meta || "") + " " + (klCatDef(e.cat) || ["", "", ""])[2]).toLowerCase().includes(q)));
+}
+// ens aktiviteter (samme navn) fra flere forløb bliver til én med varianter; dette forløb først
+function klGroupsOf(L) {
+  const G = new Map();
+  L.forEach((e) => {
+    const k = klCatKey(e.t);
+    if (!G.has(k)) G.set(k, []);
+    G.get(k).push(e);
+  });
+  const rank = { this: 0, mine: 1, other: 2 };
+  return [...G.entries()]
+    .map(([key, X]) => ({ key, X: X.sort((a, b) => rank[a.grp] - rank[b.grp]) }))
+    .sort((a, b) => b.X.length - a.X.length || rank[a.X[0].grp] - rank[b.X[0].grp] || a.X[0].t.localeCompare(b.X[0].t, "da"));
 }
 function klLibRender() {
   const el = $("klLib");
   if (!el) return;
   KL.list = klLibAll();
+  KL.list.forEach((e) => (e.cat = klCatOf(e)));
   const L = klFilter(KL.list);
-  const kinds = [...new Set(KL.list.map((e) => e.k))].sort((a, b) => Object.keys(KL_T).indexOf(a) - Object.keys(KL_T).indexOf(b));
-  const holdsAll = [...new Set(KL.list.map((e) => e.hold).filter(Boolean))].sort();
-  const clsAll = [...new Set(KL.list.map((e) => e.cls).filter(Boolean))];
-  const item = (e) => {
+  const h = klMyHold();
+  const q = KL.q.trim();
+  const C = !q && klCatDef(KL.cat);
+  const where = (e) => [e.cls && e.ci !== DB.cur ? e.cls : "", e.grp === "this" ? "dette forløb" : e.meta].filter(Boolean).join(" · ");
+  const item = (e, small) => {
     const i = KL.list.indexOf(e);
+    return `<div class="klb t-${e.k}${small ? " klb-var" : ""}" data-klb="${i}" title="Træk ind i en lektion">
+      <span class="kl-ti">${KL_T[e.k].i}</span><div class="kl-txt"><b>${esc(e.t)}</b><small>${esc([e.min ? e.min + " min" : "", e.d[0] ? e.d[0].slice(0, 50) : "", where(e)].filter(Boolean).join(" · "))}</small></div>
+      <span></span><button class="icon-btn sm" data-kladd="${i}" title="Sæt ind i den valgte lektion" aria-label="Sæt ${esc(e.t)} ind i den valgte lektion">➕</button>${e.lid ? `<button class="icon-btn sm" data-kldel="${esc(e.lid)}" title="Fjern fra biblioteket" aria-label="Fjern ${esc(e.t)} fra biblioteket">✕</button>` : ""}</div>`;
+  };
+  const group = (g) => {
+    if (g.X.length === 1) return item(g.X[0]);
+    const e = g.X[0],
+      i = KL.list.indexOf(e),
+      open = KL.exp === g.key;
+    const mins = [...new Set(g.X.map((x) => x.min).filter(Boolean))].sort((a, b) => a - b);
+    const m = mins.length > 1 ? mins[0] + "–" + mins[mins.length - 1] : mins[0];
+    const from = [...new Set(g.X.map((x) => (x.grp === "this" ? "dette forløb" : x.meta.replace(/ · uge \d+$/, ""))))].slice(0, 3).join(", ");
     return `<div class="klb t-${e.k}" data-klb="${i}" title="Træk ind i en lektion">
-      <span class="kl-ti">${KL_T[e.k].i}</span><div class="kl-txt"><b>${esc(e.t)}</b><small>${esc([e.min ? e.min + " min" : "", e.d[0] ? e.d[0].slice(0, 50) : "", e.meta].filter(Boolean).join(" · "))}</small></div>
-      <button class="icon-btn sm" data-kladd="${i}" title="Sæt ind i den valgte lektion" aria-label="Sæt ${esc(e.t)} ind i den valgte lektion">➕</button>${e.lid ? `<button class="icon-btn sm" data-kldel="${esc(e.lid)}" title="Fjern fra biblioteket" aria-label="Fjern ${esc(e.t)} fra biblioteket">✕</button>` : ""}</div>`;
+      <span class="kl-ti">${KL_T[e.k].i}</span><div class="kl-txt"><b>${esc(e.t)}</b><small>${esc([m ? m + " min" : "", from].filter(Boolean).join(" · "))}</small></div>
+      <button class="kl-var" data-klvar="${esc(g.key)}" aria-expanded="${open}" title="Se alle varianter">${g.X.length} varianter ${open ? "▴" : "▾"}</button><button class="icon-btn sm" data-kladd="${i}" title="Sæt ind i den valgte lektion" aria-label="Sæt ${esc(e.t)} ind i den valgte lektion">➕</button></div>${open ? `<div class="kl-vars">${g.X.map((x) => item(x, true)).join("")}</div>` : ""}`;
   };
-  const sec = (g, title) => {
-    const X = L.filter((e) => e.grp === g);
-    return X.length ? `<div class="kl-grp">${title} <span>${X.length}</span></div>${X.slice(0, KL.n).map(item).join("")}${X.length > KL.n ? `<button class="b ghost sm" data-klmore>Vis flere (${X.length - KL.n} mere)</button>` : ""}` : "";
-  };
-  const body = sec("this", "Fra dette forløb") + sec("mine", "Mine gemte klodser") + sec("other", "Fra andre forløb og klasser");
+  const seg = h ? `<div class="kc-seg" role="group" aria-label="Fag"><button data-klall="0" aria-pressed="${!KL.all}" class="${KL.all ? "" : "on"}">${esc(h)}</button><button data-klall="1" aria-pressed="${KL.all}" class="${KL.all ? "on" : ""}">Alle fag</button></div>` : "";
+  let nav, body;
+  if (q || C) {
+    const X = q ? L : L.filter((e) => e.cat === C[0]);
+    const G = klGroupsOf(X);
+    nav = `<div class="kc-nav"><button class="icon-btn sm" data-klcat="" title="Alle kategorier" aria-label="Tilbage til alle kategorier">←</button><h4>${q ? "🔍 Søgning" : C[1] + " " + esc(C[2])}</h4><span class="small muted">${G.length} ${G.length === 1 ? "aktivitet" : "aktiviteter"}</span></div>${seg}`;
+    body = G.length
+      ? G.slice(0, KL.n).map(group).join("") +
+        (G.length > KL.n ? `<button class="b ghost sm" data-klmore>Vis flere (${G.length - KL.n} mere)</button>` : "") +
+        (G.some((g) => g.X.length > 1) ? `<p class="small muted kl-tip">Ens aktiviteter fra flere forløb står som én. Tryk på "varianter" for at vælge en bestemt.</p>` : "")
+      : `<p class="empty-s">${q ? "Ingen aktiviteter passer." : "Ingen aktiviteter i denne kategori endnu."}</p>`;
+  } else {
+    const cnt = {};
+    KL_CAT.forEach((c) => (cnt[c[0]] = klGroupsOf(L.filter((e) => e.cat === c[0])).length));
+    nav = seg;
+    body = `<div class="kc-grid">${KL_CAT.map((c) => `<button class="kc" data-klcat="${c[0]}"><i aria-hidden="true">${c[1]}</i><b>${esc(c[2])}</b><small>${cnt[c[0]]} ${cnt[c[0]] === 1 ? "aktivitet" : "aktiviteter"}</small></button>`).join("")}
+      <button class="kc kc-new" data-klnew><i aria-hidden="true">➕</i><b>Ny aktivitet</b><small>Vælg kategori – resten udfyldes som før</small></button></div>`;
+  }
   el.innerHTML = `<div class="kl-libh"><h3>🧱 Bibliotek</h3><button class="icon-btn sm" data-kl="lib" title="Luk biblioteket" aria-label="Luk biblioteket">✕</button></div>
-    <input type="search" id="klQ" placeholder="🔍 Søg i ${KL.list.length} klodser …" value="${esc(KL.q)}" aria-label="Søg i biblioteket">
-    <div class="kl-sels"><select id="klKind" aria-label="Type"><option value="">Alle typer</option>${kinds.map((k) => `<option value="${k}" ${KL.k === k ? "selected" : ""}>${KL_T[k].i} ${KL_T[k].n}</option>`).join("")}</select>${holdsAll.length ? `<select id="klHold" aria-label="Fag"><option value="">Alle fag</option>${holdsAll.map((h) => `<option ${KL.hold === h ? "selected" : ""}>${esc(h)}</option>`).join("")}</select>` : ""}${
-      clsAll.length > 1 ? `<select id="klCls" aria-label="Klasse"><option value="">Alle klasser</option>${clsAll.map((h) => `<option ${KL.cls === h ? "selected" : ""}>${esc(h)}</option>`).join("")}</select>` : ""
-    }</div>
-    <p class="small muted kl-tip">Træk en klods ind i en lektion – eller klik på lektionen og tryk ➕.</p>
-    <div class="kl-libl">${body || `<p class="empty-s">Ingen klodser passer.</p>`}</div>`;
+    <input type="search" id="klQ" placeholder="🔍 Søg, fx dagbog, quiz, Padlet …" value="${esc(KL.q)}" aria-label="Søg i biblioteket">
+    <div class="kc-top">${nav}</div>
+    <p class="small muted kl-tip">${C || q ? "Træk en aktivitet ind i en lektion – eller klik på lektionen og tryk ➕." : "Vælg en kategori."}</p>
+    <div class="kl-libl">${body}</div>`;
 }
 function klAfterCourse() {
   const body = $("flBody");
@@ -699,6 +827,29 @@ document.addEventListener("click", (e) => {
     save();
     return klLibRender();
   }
+  const cat = t.closest("[data-klcat]");
+  if (cat) {
+    KL.cat = cat.dataset.klcat;
+    KL.exp = "";
+    KL.n = 60;
+    if (!KL.cat) KL.q = "";
+    return klLibRender();
+  }
+  const all = t.closest("[data-klall]");
+  if (all) {
+    KL.all = all.dataset.klall === "1";
+    return klLibRender();
+  }
+  const v = t.closest("[data-klvar]");
+  if (v) {
+    KL.exp = KL.exp === v.dataset.klvar ? "" : v.dataset.klvar;
+    return klLibRender();
+  }
+  if (t.closest("[data-klnew]")) {
+    const it = klActIt();
+    if (!it) return toast("Klik først på den lektion, aktiviteten skal ind i.", "info");
+    return klNewModal({ c: course(), it, les: klLes(it, KL.act.key) });
+  }
   if (t.closest("[data-klmore]")) {
     KL.n += 100;
     return klLibRender();
@@ -730,15 +881,6 @@ document.addEventListener("input", (e) => {
   q.focus();
   q.setSelectionRange(pos, pos);
 });
-document.addEventListener("change", (e) => {
-  if (e.target.id === "klKind") KL.k = e.target.value;
-  else if (e.target.id === "klHold") KL.hold = e.target.value;
-  else if (e.target.id === "klCls") KL.cls = e.target.value;
-  else return;
-  KL.n = 60;
-  klLibRender();
-});
-
 /* ---------- tavlen: Næste ▶ (næste punkt i programmet) ---------- */
 function bdNextBtn(g) {
   const P = day(today()).program;
