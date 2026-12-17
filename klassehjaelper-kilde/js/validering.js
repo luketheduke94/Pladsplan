@@ -65,6 +65,9 @@ const VCOURSE = V.obj({
   id: SHORT, title: TEXT, color: SHORT, hold: V.nul(SHORT), fm: V.arr(SHORT, 60), links: V.arr(V.any, 300),
   items: V.arr(VITEM, VAL.items), about: V.nul(VITEM),
   groups: V.nul(V.obj({ sets: SETS, round: V.nul(V.num) })),
+  // 🎨 tavle-tema (2.58); eget tema (2.61) med farver, skrift og billede (data-URL, kontrolleres igen i btOwn)
+  theme: V.nul(V.obj({ k: SHORT, a: V.nul(SHORT), b: V.nul(SHORT), f: V.nul(SHORT), img: V.nul(V.str(1600000)) })),
+  themeOwn: V.nul(V.obj({ k: SHORT, a: V.nul(SHORT), b: V.nul(SHORT), f: V.nul(SHORT), img: V.nul(V.str(1600000)) })),
 });
 const VCLASS = V.obj({
   id: SHORT, name: V.str(200), ppId: V.nul(SHORT), demo: V.bool,

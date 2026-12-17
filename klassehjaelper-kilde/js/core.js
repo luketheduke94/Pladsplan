@@ -221,8 +221,16 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.60.0";
+const KH_VERSION = "2.61.0";
 const KH_NEWS = [
+  [
+    "2.61.0",
+    "december 2026",
+    [
+      "🎄 To nye tavle-temaer: Jul (grøn nat med sne, rød bjælke, grantræer og gaver) og 🌿 Natur (himmel og eng, træer og blomster).",
+      "🎨 Eget tema: vælg et baggrundsbillede, to farver og en overskriftsskrift i forløbets ⋯ → Tavle-tema. Er farverne lyse, gør Klassehjælper selv teksten mørk, så den kan læses.",
+    ],
+  ],
   [
     "2.60.0",
     "december 2026",
