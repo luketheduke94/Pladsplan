@@ -11,9 +11,12 @@ const BTEMA = {
   neutral: { i: "⬜", n: "Neutral", d: "Tavlen som altid" },
   western: { i: "🤠", n: "Western", d: "Fx Wild West" },
   space: { i: "🚀", n: "Rummet", d: "Fx sci-fi og rumfart" },
-  medieval: { i: "🏰", n: "Middelalder og vikinger", s: "Middelalder", d: "Fx historie" },
+  medieval: { i: "🏰", n: "Middelalder", d: "Fx riddere, borge og kirker" },
   xmas: { i: "🎄", n: "Jul", d: "Fx juleforløb og juleklip" },
   nature: { i: "🌿", n: "Natur", d: "Fx dyr, årstider og natur" },
+  viking: { i: "🪓", n: "Vikingetid", s: "Vikinger", d: "Fx historie og nordisk mytologi" },
+  ancient: { i: "🏺", n: "Oldtiden", d: "Fx Egypten, Grækenland og Rom" },
+  global: { i: "🌍", n: "Nutid og globalt", s: "Global", d: "Fx Global Issues og samfundsfag" },
   custom: { i: "🎨", n: "Eget tema", s: "Eget", d: "Dit billede, dine farver og din skrift" },
 };
 // skrifter til eget tema (alle ligger i filen og virker uden net)
@@ -24,6 +27,9 @@ const BT_FONTS = [
   ["KH Cinzel", "Middelalder"],
   ["KH Jul", "Jul"],
   ["KH Natur", "Natur"],
+  ["KH Viking", "Vikingetid"],
+  ["KH Oldtid", "Oldtiden"],
+  ["KH Global", "Nutid og globalt"],
 ];
 const BT_HEX = /^#[0-9a-f]{6}$/i;
 const BT_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;

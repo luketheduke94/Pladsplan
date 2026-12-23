@@ -22,7 +22,7 @@ async def main():
     await pg.evaluate(SETUP); await pg.wait_for_timeout(300)
     # dialog
     await pg.evaluate("document.querySelector('.fl-top details').open=true"); await pg.click('[data-fl="theme"]'); await pg.wait_for_timeout(200)
-    ok('🖼️ Tavle-tema i ⋯: 7 valg (Neutral, Western, Rummet, Middelalder, Jul, Natur, Eget)', await pg.locator('#modalCard [data-btk]').count()==7)
+    ok('🖼️ Tavle-tema i ⋯: 10 valg (Neutral, Western, Rummet, Middelalder, Jul, Natur, Vikingetid, Oldtiden, Global, Eget)', await pg.locator('#modalCard [data-btk]').count()==10)
     await pg.evaluate(AXE); ax=await pg.evaluate(AXEQ,'#modalCard'); ok('axe: dialogen', ax==[], ax)
     await pg.click('[data-btk="western"]'); await pg.wait_for_timeout(100)
     ok('valget gemmes på forløbet', await pg.evaluate("course().theme.k")=='western')
@@ -46,7 +46,7 @@ async def main():
     ok('overskriften bruger temaets skrift', 'KH Rye' in await pg.evaluate("getComputedStyle(document.getElementById('bdTitle')).fontFamily"))
     ok('timerens tal bruger ikke temaets skrift', 'Rye' not in await pg.evaluate("getComputedStyle(document.querySelector('#bdGrid .bd-pane')).fontFamily"))
     ok('skriften ligger i filen (ingen hentning)', await pg.evaluate("document.fonts.check('16px \"KH Rye\"')") and not reqs, reqs)
-    for k in ['western','space','medieval','xmas','nature']:
+    for k in ['western','space','medieval','xmas','nature','viking','ancient','global']:
       await pg.evaluate(f"document.getElementById('board').dataset.bt='{k}'"); await pg.wait_for_timeout(100)
       ax=await pg.evaluate(AXEQ,'#board'); ok(f'axe/kontrast: {k}', ax==[], ax)
     await pg.evaluate("document.documentElement.dataset.theme='dark'; document.getElementById('board').dataset.bt='western'"); await pg.wait_for_timeout(100)
@@ -67,7 +67,7 @@ async def main():
     await pg.evaluate("btModal(cls().courses[0])"); await pg.wait_for_timeout(200)
     ok('eget tema: valgene er skjult, til det vælges', await pg.locator('#btOwn').is_hidden())
     await pg.click('[data-btk="custom"]'); await pg.wait_for_timeout(100)
-    ok('eget tema: billede, to farver og skrift', await pg.locator('#btOwn').is_visible() and await pg.locator('#btA').count()==1 and await pg.locator('#btB').count()==1 and await pg.locator('#btF option').count()==6)
+    ok('eget tema: billede, to farver og skrift', await pg.locator('#btOwn').is_visible() and await pg.locator('#btA').count()==1 and await pg.locator('#btB').count()==1 and await pg.locator('#btF option').count()==9)
     await pg.evaluate("(()=>{const f=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};f('btA','#fde047');f('btB','#fef9c3');f('btF','KH Jul')})()")
     async with pg.expect_file_chooser() as fc: await pg.click('[data-btx="img"]')
     f=await fc.value; await f.set_files(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fixtures','lokale.jpg')); await pg.wait_for_timeout(900)
@@ -86,6 +86,7 @@ async def main():
     ok('skift fra eget tema: ingen rester på tavlen', await pg.evaluate("document.getElementById('board').style.getPropertyValue('--bt-acc')===''"))
     await pg.evaluate("closeBoard()")
     ok('validering: eget tema i data', await pg.evaluate("validateKH({classes:[{id:'a',name:'a',students:[],courses:[{id:'c',title:'c',items:[],theme:{k:'custom',a:5}}]}]}).length>0"))
+    ok('alle temaers skrifter ligger i filen', await pg.evaluate("['KH Jul','KH Natur','KH Viking','KH Oldtid','KH Global'].every(f=>document.fonts.check('16px \"'+f+'\"'))"))
     ok('ingen fejl i konsollen', not errs, errs)
     await b.close()
   print(f"RESULTAT {sum(R)} / {len(R)}")

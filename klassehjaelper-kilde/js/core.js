@@ -221,8 +221,15 @@ function normalizeClass(c) {
 }
 let DB;
 /* ---------- version og "Hvad er nyt" ---------- */
-const KH_VERSION = "2.61.0";
+const KH_VERSION = "2.62.0";
 const KH_NEWS = [
+  [
+    "2.62.0",
+    "december 2026",
+    [
+      "🪓 Tre nye tavle-temaer: Vikingetid (stormfuldt hav, langskib og runesten), 🏺 Oldtiden (pyramider, tempel og palme) og 🌍 Nutid og globalt (globus, by og vindmøller). Middelalder hedder nu bare Middelalder.",
+    ],
+  ],
   [
     "2.61.0",
     "december 2026",
